@@ -181,10 +181,7 @@ const markOff = (field) => page.evaluate((sel) => {
 }, field);
 const pressTurnedOn = () => page.evaluate(() => {
   const on = [...document.querySelectorAll("button[data-dastra-off]")].find((b) => !b.disabled);
-  if (on) {
-    on.setAttribute("data-dastra-pressed", "");
-    on.click();
-  }
+  if (on) on.click();
   return !!on;
 });
 `;
@@ -526,15 +523,15 @@ function instructions(egoPath, profileId, next = null) {
 const page = task.page("p1");
 ${MARK_OFF}
 try {
-  const load = async () => {
-    await page.goto(P.url).catch(() => {});
-    await page.waitForSelector("textarea", { timeout: 25000 }).catch(() => {});
-    return page.evaluate(() => {
+  const load = async (tab) => {
+    await tab.goto(P.url).catch(() => {});
+    await tab.waitForSelector("textarea", { timeout: 25000 }).catch(() => {});
+    return tab.evaluate(() => {
       const fields = document.querySelectorAll("textarea");
       return fields.length === 1 ? fields[0].value : null;
     });
   };
-  const text = await load();
+  const text = await load(page);
   if (text === null || P.next === null) out({ found: text !== null, text });
   else if (text === P.next) out({ found: true, saved: true, length: text.length });
   else {
@@ -544,11 +541,14 @@ try {
     if (filled !== P.next) out({ found: true, saved: false, why: "the field did not take the new text" });
     else if (!(await pressTurnedOn())) out({ found: true, saved: false, why: "no save button turned on" });
     else {
-      await page.waitForFunction(() => {
-        const b = document.querySelector("button[data-dastra-pressed]");
-        return !b || b.disabled;
-      }, undefined, { timeout: 15000 }).catch(() => {});
-      const again = await load();
+      // The save button turns off as soon as it is pressed, while the save takes a few seconds more, and leaving the
+      // page then drops it. So this page stays put, and a second tab reads the text back until the server holds it.
+      const check = await task.newPage();
+      let again = null;
+      for (let i = 0; i < 10 && again !== P.next; i++) {
+        await sleep(2000);
+        again = await load(check);
+      }
       out({ found: true, saved: again === P.next, length: again === null ? 0 : again.length });
     }
   }
