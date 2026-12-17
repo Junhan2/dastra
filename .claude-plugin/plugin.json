@@ -1,0 +1,20 @@
+{
+  "name": "relay",
+  "version": "0.1.0",
+  "description": "Ask GPT-6.2 Astra for a second opinion from Claude Code, through your ChatGPT dot. Claude writes the request, your dot summons Astra to read your project on this computer (read only), and the answer comes back to the session. One setup command finds your dot, checks every link and sends a test request.",
+  "author": {
+    "name": "Junhan2",
+    "url": "https://github.com/Junhan2"
+  },
+  "homepage": "https://github.com/Junhan2/relay",
+  "repository": "https://github.com/Junhan2/relay",
+  "license": "MIT",
+  "keywords": [
+    "claude-code",
+    "chatgpt",
+    "dot",
+    "astra",
+    "second-opinion",
+    "code-review"
+  ]
+}

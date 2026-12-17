@@ -1,0 +1,75 @@
+---
+name: astra
+description: Ask GPT-6.2 Astra, through the user's ChatGPT dot, for a second opinion, code review, bug investigation or analysis of the current project, read only. Use when the user says "ask Astra", "Astra review", "get Astra's opinion", "ask my dot", "아스트라한테 물어봐", "Astra 의견", "Astra 리뷰", or asks to set up, check or remove relay. Build the request from the conversation; do not ask the user to write it.
+allowed-tools: Bash(node "${CLAUDE_SKILL_DIR}/scripts/relay.mjs" *)
+---
+
+# Ask Astra through the dot
+
+The request goes into the user's ChatGPT dot chat through the Ego Lite browser. The dot summons GPT-6.2 Astra, which reads the project folder on this computer, read only, and answers in the chat; the script brings that answer back here.
+
+## Ask
+
+1. Write the request to a file (a temporary folder is fine).
+2. Start this with `run_in_background: true`; an answer takes from one to many minutes, and you are told when it ends:
+
+   ```bash
+   node "${CLAUDE_SKILL_DIR}/scripts/relay.mjs" ask --project <project root> --file <request file>
+   ```
+
+   Options: `--effort <level>` (default `ultra`), `--timeout <minutes>` (default 30). `read <id>` reads the answer to a request that timed out, without sending it again. `check` opens the dot chat and sends nothing.
+
+The dot knows nothing about this conversation. Say what you want, which files or commit, what you already ruled out, and the shape of the answer (a verdict, findings with file:line, or a unified diff). When `--project` is wider than one project, list what must not be opened: secrets and credentials, conversation logs and shell histories, personal files, and other people's material.
+
+## Using the answer
+
+- Astra only reads. Read its diff, apply it yourself, then run the project's checks.
+- It is a second opinion: confirm each finding in the code before acting on it or reporting it.
+- The model line at the end is what the dot reports; nothing verifies it.
+
+## Set up
+
+When the script says relay is not set up, or the user asks to install, repair or check it, run:
+
+```bash
+node "${CLAUDE_SKILL_DIR}/scripts/relay.mjs" setup
+```
+
+Setup finds Ego Lite and the user's dot, looking in the default Ego Lite profile first and stopping at the first profile whose ChatGPT account has a dot (`--profile <name or id>` picks a profile); saves `~/.config/relay/astra.json`; checks the standing-approval block in the dot's custom instructions; and sends one test request. Its last line says what to do. By exit code:
+
+| Code | Meaning | Do |
+|---|---|---|
+| 0 | ready | tell the user it works |
+| 10 | Ego Lite is missing, closed or too old | ask the user to install Ego Lite from https://lite.ego.app/ and finish its onboarding, or to open it, or run `ego-browser upgrade`; then run setup again |
+| 11 | ChatGPT is signed out in Ego Lite | setup opened a ChatGPT sign-in page in Ego Lite; ask the user to sign in there, then run setup again |
+| 12 | the account has no dot | dots come with ChatGPT Plus and Pro where available; the user creates one at https://chatgpt.com/dots, then setup again |
+| 13 | the standing-approval block is missing | show the user the block setup printed and ask whether to add it to their dot's custom instructions. Yes: run setup with `--add-block`. No: the dot will ask them to approve each request in its chat |
+| 14 | the dot cannot read this computer | the user opens the ChatGPT desktop app on this computer and lets the dot access it (the dot's profile, computer access); then setup again |
+| 15 | no Astra model is open to the account | report what the dot said |
+| 3 | the test did not finish in time | run setup again later |
+
+Never add the block without the user's yes, and never answer the dot's approval questions for the user: the block tells the dot to refuse approvals relayed by Claude Code.
+
+## Limits
+
+- What Astra reads goes to OpenAI. For a company or team repository, ask the user first.
+- The dot has its own daily work limit (https://help.openai.com/articles/20001530).
+- Astra cannot run anything that writes, such as a build or a test that writes a cache.
+- This computer must be awake, with the ChatGPT desktop app and Ego Lite running.
+
+## When asking fails
+
+| Message | Do |
+|---|---|
+| `relay is not set up yet` | run setup |
+| `node: command not found` | ask the user to install Node.js 18 or newer (https://nodejs.org/), then run the command again |
+| `Ego Lite round failed` | Ego Lite must be open; if the command ran inside a sandbox, run it again outside the sandbox, since ego-browser talks to the Ego Lite app |
+| `ChatGPT is signed out in Ego Lite` | run setup |
+| `the dot's message box already holds unsent text` | the user has a draft of their own there; ask before touching it |
+| exit 13, `the dot asked for approval instead of answering` | run setup; it checks the block |
+| exit 14, `the dot could not read this computer` | the user opens the ChatGPT desktop app on this computer and lets the dot access it; then run setup again |
+| exit 15, `... is not supported when using Codex with a ChatGPT account` | run setup again; it tries GPT-6.2 Astra, then GPT-6.3 Astra, and keeps the one that works |
+| exit 1, `the dot could not carry out the request` | tell the user the reason the dot gave in the answer printed above |
+| exit 3, no closing line after the timeout | `read <id>` later |
+
+To remove relay: `node "${CLAUDE_SKILL_DIR}/scripts/relay.mjs" uninstall` takes the block out of the dot's custom instructions and deletes the settings; then `claude plugin uninstall relay@relay`.
