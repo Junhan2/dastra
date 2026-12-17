@@ -536,6 +536,7 @@ try {
   };
   const text = await load();
   if (text === null || P.next === null) out({ found: text !== null, text });
+  else if (text === P.next) out({ found: true, saved: true, length: text.length });
   else {
     await markOff("textarea");
     await page.fill("textarea", P.next);
@@ -556,12 +557,21 @@ try {
 }`, 150000);
 }
 
-// Replace the dot's custom instructions, keeping the earlier text in a file first.
+// Replace the dot's custom instructions, keeping the earlier text in a file first. A save that did not go through
+// whole (a length limit, a changed page) is put back, so no half block is left in the instructions.
 function replaceInstructions(egoPath, profileId, earlier, next) {
   fs.mkdirSync(CONFIG_DIR, { recursive: true });
   const backup = path.join(CONFIG_DIR, `instructions-before-${new Date().toISOString().replace(/[:.]/g, "-")}.txt`);
   fs.writeFileSync(backup, earlier, { mode: 0o600 });
-  return { ...instructions(egoPath, profileId, next), backup };
+  const attempt = (text) => {
+    try {
+      return instructions(egoPath, profileId, text);
+    } catch (error) {
+      return { found: true, saved: false, why: error.message.slice(0, 200) };
+    }
+  };
+  const saved = attempt(next);
+  return saved.saved ? { ...saved, backup } : { ...saved, backup, restored: attempt(earlier).saved };
 }
 
 function stripBlock(text) {
@@ -634,7 +644,7 @@ function runSetup(opts) {
     const rest = stripBlock(state.text).trimEnd();
     const next = rest ? `${rest}\n\n${BLOCK}` : BLOCK;
     const saved = replaceInstructions(egoPath, config.profileId, state.text, next);
-    if (!saved.saved) dieWithBlock(EXIT.failed, `could not save the block (${saved.why || `the saved text has ${saved.length} characters, not ${next.length}`}). The earlier instructions are in ${saved.backup}. Ask the user to add the block above by hand.`);
+    if (!saved.saved) dieWithBlock(EXIT.failed, `could not save the block (${saved.why || `the saved text has ${saved.length} characters, not ${next.length}`}). ${saved.restored ? "The dot's instructions are back as they were" : "Putting the earlier instructions back failed too; ask the user to check them"} (a copy is in ${saved.backup}). Ask the user to add the block above by hand; if the field has a length limit, shorten the other instructions first.`);
     say(`added the standing-approval block to the dot's custom instructions; the earlier text is in ${saved.backup}`);
   }
 
@@ -668,7 +678,7 @@ function runUninstall() {
     const state = instructions(egoPath, config.profileId);
     if (state.found && state.text.includes(BLOCK_BEGIN)) {
       const saved = replaceInstructions(egoPath, config.profileId, state.text, stripBlock(state.text));
-      say(saved.saved ? `removed the standing-approval block from the dot's custom instructions; the earlier text is in ${saved.backup}` : `could not remove the block; ask the user to delete it by hand, from "${BLOCK_BEGIN}" to "${BLOCK_END}"`);
+      say(saved.saved ? `removed the standing-approval block from the dot's custom instructions; the earlier text is in ${saved.backup}` : `could not remove the block${saved.restored ? " (the instructions are unchanged)" : `; a copy of the earlier instructions is in ${saved.backup}`}; ask the user to delete it by hand, from "${BLOCK_BEGIN}" to "${BLOCK_END}"`);
     }
     closeSpace(egoPath, SPACE);
   }
