@@ -1,12 +1,12 @@
 {
-  "name": "relay",
+  "name": "dastra",
   "owner": {
     "name": "Junhan2"
   },
   "description": "Ask GPT-6.2 Astra for a second opinion from Claude Code, through your ChatGPT dot.",
   "plugins": [
     {
-      "name": "relay",
+      "name": "dastra",
       "source": ".",
       "description": "Claude Code sends a read-only request to your ChatGPT dot, the dot summons GPT-6.2 Astra on this computer, and the answer comes back to the session. One setup command finds your dot, checks every link and sends a test request."
     }

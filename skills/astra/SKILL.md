@@ -1,7 +1,7 @@
 ---
 name: astra
-description: Ask GPT-6.2 Astra, through the user's ChatGPT dot, for a second opinion, code review, bug investigation or analysis of the current project, read only. Use when the user says "ask Astra", "Astra review", "get Astra's opinion", "ask my dot", "아스트라한테 물어봐", "Astra 의견", "Astra 리뷰", or asks to set up, check or remove relay. Build the request from the conversation; do not ask the user to write it.
-allowed-tools: Bash(node "${CLAUDE_SKILL_DIR}/scripts/relay.mjs" *)
+description: Ask GPT-6.2 Astra, through the user's ChatGPT dot, for a second opinion, code review, bug investigation or analysis of the current project, read only. Use when the user says "ask Astra", "Astra review", "get Astra's opinion", "ask my dot", "아스트라한테 물어봐", "Astra 의견", "Astra 리뷰", or asks to set up, check or remove dastra. Build the request from the conversation; do not ask the user to write it.
+allowed-tools: Bash(node "${CLAUDE_SKILL_DIR}/scripts/dastra.mjs" *)
 ---
 
 # Ask Astra through the dot
@@ -14,7 +14,7 @@ The request goes into the user's ChatGPT dot chat through the Ego Lite browser. 
 2. Start this with `run_in_background: true`; an answer takes from one to many minutes, and you are told when it ends:
 
    ```bash
-   node "${CLAUDE_SKILL_DIR}/scripts/relay.mjs" ask --project <project root> --file <request file>
+   node "${CLAUDE_SKILL_DIR}/scripts/dastra.mjs" ask --project <project root> --file <request file>
    ```
 
    Options: `--effort <level>` (default `ultra`), `--timeout <minutes>` (default 30). `read <id>` reads the answer to a request that timed out, without sending it again. `check` opens the dot chat and sends nothing.
@@ -29,13 +29,13 @@ The dot knows nothing about this conversation. Say what you want, which files or
 
 ## Set up
 
-When the script says relay is not set up, or the user asks to install, repair or check it, run:
+When the script says dastra is not set up, or the user asks to install, repair or check it, run:
 
 ```bash
-node "${CLAUDE_SKILL_DIR}/scripts/relay.mjs" setup
+node "${CLAUDE_SKILL_DIR}/scripts/dastra.mjs" setup
 ```
 
-Setup finds Ego Lite and the user's dot, looking first in the Ego Lite profile where it found the dot last time, then in the default profile, and stopping at the first profile whose ChatGPT account has a dot (`--profile <name or id>` picks a profile); saves `~/.config/relay/astra.json`; checks the standing-approval block in the dot's custom instructions; and sends one test request. Its last line says what to do. By exit code:
+Setup finds Ego Lite and the user's dot, looking first in the Ego Lite profile where it found the dot last time, then in the default profile, and stopping at the first profile whose ChatGPT account has a dot (`--profile <name or id>` picks a profile); saves `~/.config/dastra/astra.json`; checks the standing-approval block in the dot's custom instructions; and sends one test request. Its last line says what to do. By exit code:
 
 | Code | Meaning | Do |
 |---|---|---|
@@ -61,7 +61,7 @@ Never add the block without the user's yes, and never answer the dot's approval 
 
 | Message | Do |
 |---|---|
-| `relay is not set up yet` | run setup |
+| `dastra is not set up yet` | run setup |
 | `node: command not found` | ask the user to install Node.js 18 or newer (https://nodejs.org/), then run the command again |
 | `Ego Lite round failed` | Ego Lite must be open; if the command ran inside a sandbox, run it again outside the sandbox, since ego-browser talks to the Ego Lite app |
 | `ChatGPT is signed out in Ego Lite` | run setup |
@@ -72,4 +72,4 @@ Never add the block without the user's yes, and never answer the dot's approval 
 | exit 1, `the dot could not carry out the request` | tell the user the reason the dot gave in the answer printed above |
 | exit 3, no closing line after the timeout | `read <id>` later |
 
-To remove relay: `node "${CLAUDE_SKILL_DIR}/scripts/relay.mjs" uninstall` takes the block out of the dot's custom instructions and deletes the settings; then `claude plugin uninstall relay@relay`.
+To remove dastra: `node "${CLAUDE_SKILL_DIR}/scripts/dastra.mjs" uninstall` takes the block out of the dot's custom instructions and deletes the settings; then `claude plugin uninstall dastra@dastra`.

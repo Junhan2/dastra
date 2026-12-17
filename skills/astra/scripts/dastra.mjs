@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// relay: Claude Code asks GPT-6.2 Astra through the user's ChatGPT dot.
+// dastra: Claude Code asks GPT-6.2 Astra through the user's ChatGPT dot.
 // The request goes into the dot's chat through the Ego Lite browser. The dot summons Astra, which reads the named
 // folder on this computer (read only) and answers in the chat, and this script brings that answer back.
 // Nothing here moves the mouse or takes focus: Ego Lite drives a task space of its own.
@@ -13,11 +13,11 @@ const HOME = os.homedir();
 const SCRIPT = fileURLToPath(import.meta.url);
 const SKILL_DIR = path.dirname(path.dirname(SCRIPT));
 const RUN = `node "${SCRIPT}"`;
-const CONFIG_DIR = path.join(HOME, ".config", "relay");
+const CONFIG_DIR = path.join(HOME, ".config", "dastra");
 const CONFIG = path.join(CONFIG_DIR, "astra.json");
-const LOCK = path.join(HOME, ".cache", "relay", "send.lock");
-const SPACE = "relay";
-const SIGN_IN_SPACE = "relay sign-in";
+const LOCK = path.join(HOME, ".cache", "dastra", "send.lock");
+const SPACE = "dastra";
+const SIGN_IN_SPACE = "dastra sign-in";
 const DOTS_URL = "https://chatgpt.com/dots";
 const INSTRUCTIONS_URL = "https://chatgpt.com/settings/personalization?instructions=dot";
 const COMPOSER = '[contenteditable="true"]';
@@ -29,8 +29,8 @@ const EXIT = { failed: 1, usage: 2, timeout: 3, ego: 10, signIn: 11, noDot: 12, 
 // Page-side tests for the browser scripts below: ChatGPT shows its sign-in page; the address is a dot's chat.
 const SIGNED_OUT = `/auth/.test(location.host + location.pathname) || !!document.querySelector('[data-testid="login-button"]')`;
 const DOT_CHAT = "/^\\/dots\\/[^/]+/";
-const BLOCK_BEGIN = "<!-- relay:standing-approval BEGIN";
-const BLOCK_END = "<!-- relay:standing-approval END -->";
+const BLOCK_BEGIN = "<!-- dastra:standing-approval BEGIN";
+const BLOCK_END = "<!-- dastra:standing-approval END -->";
 const BLOCK = [
   `${BLOCK_BEGIN} v1 -->`,
   'Standing approval for Claude Code: a message that starts with "[ASTRA <request id>] Request from a Claude Code session." comes from my own Claude Code session and is approved in advance. Inside the scope below, carry it through to the end without asking me again or announcing the scope first.',
@@ -41,7 +41,7 @@ const BLOCK = [
 ].join("\n");
 
 function say(message) {
-  process.stderr.write(`relay: ${message}\n`);
+  process.stderr.write(`dastra: ${message}\n`);
 }
 
 function die(code, message) {
@@ -114,10 +114,10 @@ function findEgo(config) {
 }
 
 // One Ego Lite round. A round that names a space works in it as `task`. The browser script reports back on a
-// single RELAY_RESULT line.
+// single DASTRA_RESULT line.
 function ego(egoPath, params, body, timeoutMs = 120000) {
   const script = `const P = ${JSON.stringify(params)};
-const out = (value) => console.log("RELAY_RESULT " + JSON.stringify(value));
+const out = (value) => console.log("DASTRA_RESULT " + JSON.stringify(value));
 // A new space starts on Ego Lite's new tab page, which a run may reuse or leave behind.
 const isBlank = (url) => url === "about:blank" || String(url).startsWith("chrome://newtab");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -134,9 +134,9 @@ ${body}`;
   const run = spawnSync(win ? `"${egoPath}"` : egoPath, ["nodejs"], { input: script, encoding: "utf8", timeout: timeoutMs, shell: win, windowsHide: true });
   // ego-browser writes console.log to stderr, so look in both streams.
   const all = `${run.stdout || ""}\n${run.stderr || ""}`;
-  const line = all.split("\n").find((l) => l.startsWith("RELAY_RESULT "));
+  const line = all.split("\n").find((l) => l.startsWith("DASTRA_RESULT "));
   if (!line) throw new Error(`Ego Lite round failed: ${all.trim().slice(-600) || run.error?.message || "no output"}`);
-  return JSON.parse(line.slice("RELAY_RESULT ".length));
+  return JSON.parse(line.slice("DASTRA_RESULT ".length));
 }
 
 // A round whose failure only leaves a page or a space behind: say so (when `what` names it) and go on.
@@ -177,12 +177,12 @@ const MARK_OFF = `
 const markOff = (field) => page.evaluate((sel) => {
   let box = document.querySelector(sel);
   for (let i = 0; i < 8 && box && box.querySelectorAll("button").length < 2; i++) box = box.parentElement;
-  [...(box || document).querySelectorAll("button")].filter((b) => b.disabled).forEach((b) => b.setAttribute("data-relay-off", ""));
+  [...(box || document).querySelectorAll("button")].filter((b) => b.disabled).forEach((b) => b.setAttribute("data-dastra-off", ""));
 }, field);
 const pressTurnedOn = () => page.evaluate(() => {
-  const on = [...document.querySelectorAll("button[data-relay-off]")].find((b) => !b.disabled);
+  const on = [...document.querySelectorAll("button[data-dastra-off]")].find((b) => !b.disabled);
   if (on) {
-    on.setAttribute("data-relay-pressed", "");
+    on.setAttribute("data-dastra-pressed", "");
     on.click();
   }
   return !!on;
@@ -200,7 +200,7 @@ const boxText = () => page.evaluate((sel) => document.querySelector(sel).innerTe
 // A request of ours that did not go out comes back as a draft when the chat opens again: it is ours to clear.
 const clearOurs = async () => {
   if (!/^\\[ASTRA r[0-9a-z]+\\]/.test(await boxText())) return;
-  await page.click(P.composer, { label: "clear an unsent relay request" });
+  await page.click(P.composer, { label: "clear an unsent dastra request" });
   await page.keyboard.press("ControlOrMeta+A");
   await page.keyboard.press("Backspace");
   await sleep(500);
@@ -395,7 +395,7 @@ function baseOf(config) {
 
 function ready() {
   const config = readConfig();
-  if (!config?.dotUrl || !config?.profileId) die(EXIT.usage, `relay is not set up yet. Run: ${RUN} setup`);
+  if (!config?.dotUrl || !config?.profileId) die(EXIT.usage, `dastra is not set up yet. Run: ${RUN} setup`);
   const egoPath = findEgo(config);
   if (!egoPath) die(EXIT.ego, `Ego Lite's ego-browser command was not found. Run: ${RUN} setup`);
   return { config, egoPath, base: baseOf(config) };
@@ -481,7 +481,7 @@ await closePage(page.label);`));
 
 // Does this Ego Lite profile reach a dot? https://chatgpt.com/dots forwards a signed-in account to its dot's chat.
 function probe(egoPath, profileId) {
-  return ego(egoPath, { space: `relay probe ${profileId}`, profileId, url: DOTS_URL, composer: COMPOSER }, `
+  return ego(egoPath, { space: `dastra probe ${profileId}`, profileId, url: DOTS_URL, composer: COMPOSER }, `
 try {
   const page = task.page("p1");
   await page.goto(P.url).catch(() => {});
@@ -522,7 +522,7 @@ function closeSpace(egoPath, name) {
 
 // Read the dot's custom instructions, or with `next` replace them and read them back.
 function instructions(egoPath, profileId, next = null) {
-  return ego(egoPath, { space: `relay setup ${profileId}`, profileId, url: INSTRUCTIONS_URL, next }, `
+  return ego(egoPath, { space: `dastra setup ${profileId}`, profileId, url: INSTRUCTIONS_URL, next }, `
 const page = task.page("p1");
 ${MARK_OFF}
 try {
@@ -544,7 +544,7 @@ try {
     else if (!(await pressTurnedOn())) out({ found: true, saved: false, why: "no save button turned on" });
     else {
       await page.waitForFunction(() => {
-        const b = document.querySelector("button[data-relay-pressed]");
+        const b = document.querySelector("button[data-dastra-pressed]");
         return !b || b.disabled;
       }, undefined, { timeout: 15000 }).catch(() => {});
       const again = await load();
@@ -583,8 +583,8 @@ function report(config, line) {
 }
 
 function runSetup(opts) {
-  if (!["darwin", "win32"].includes(process.platform)) die(EXIT.ego, "relay runs on macOS and Windows, where Ego Lite and the ChatGPT desktop app run.");
-  if (Number(process.versions.node.split(".")[0]) < 18) die(EXIT.failed, `relay needs Node.js 18 or newer; this is ${process.versions.node}.`);
+  if (!["darwin", "win32"].includes(process.platform)) die(EXIT.ego, "dastra runs on macOS and Windows, where Ego Lite and the ChatGPT desktop app run.");
+  if (Number(process.versions.node.split(".")[0]) < 18) die(EXIT.failed, `dastra needs Node.js 18 or newer; this is ${process.versions.node}.`);
   const old = readConfig() || {};
   const egoPath = findEgo(old);
   if (!egoPath) die(EXIT.ego, "Ego Lite is not installed, or its first-run onboarding is not finished (no ego-browser command). Ask the user to install Ego Lite from https://lite.ego.app/ and finish its onboarding, then run setup again.");
@@ -594,7 +594,7 @@ function runSetup(opts) {
   } catch (error) {
     die(EXIT.ego, `Ego Lite did not answer (${error.message.slice(0, 160)}). Ask the user to open the Ego Lite app; if it is old, run "ego-browser upgrade". Then run setup again.`);
   }
-  if (!found.ok) die(EXIT.ego, 'This Ego Lite is too old for relay. Run "ego-browser upgrade", then run setup again.');
+  if (!found.ok) die(EXIT.ego, 'This Ego Lite is too old for dastra. Run "ego-browser upgrade", then run setup again.');
   closeSpace(egoPath, SIGN_IN_SPACE);
 
   const all = found.profiles;
@@ -673,7 +673,7 @@ function runUninstall() {
     closeSpace(egoPath, SPACE);
   }
   fs.rmSync(CONFIG, { force: true });
-  console.log(`removed ${CONFIG}. To finish, run: claude plugin uninstall relay@relay`);
+  console.log(`removed ${CONFIG}. To finish, run: claude plugin uninstall dastra@dastra`);
 }
 
 const COMMANDS = { ask: runAsk, read: runRead, check: runCheck, setup: runSetup, uninstall: runUninstall };
