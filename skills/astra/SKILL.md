@@ -35,7 +35,7 @@ When the script says relay is not set up, or the user asks to install, repair or
 node "${CLAUDE_SKILL_DIR}/scripts/relay.mjs" setup
 ```
 
-Setup finds Ego Lite and the user's dot, looking in the default Ego Lite profile first and stopping at the first profile whose ChatGPT account has a dot (`--profile <name or id>` picks a profile); saves `~/.config/relay/astra.json`; checks the standing-approval block in the dot's custom instructions; and sends one test request. Its last line says what to do. By exit code:
+Setup finds Ego Lite and the user's dot, looking first in the Ego Lite profile where it found the dot last time, then in the default profile, and stopping at the first profile whose ChatGPT account has a dot (`--profile <name or id>` picks a profile); saves `~/.config/relay/astra.json`; checks the standing-approval block in the dot's custom instructions; and sends one test request. Its last line says what to do. By exit code:
 
 | Code | Meaning | Do |
 |---|---|---|

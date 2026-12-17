@@ -64,7 +64,7 @@ Claude writes the request, sends it in the background and shows you Astra's answ
 
 ## What setup does
 
-1. Finds Ego Lite, and the Ego Lite profile whose ChatGPT account has a dot (`https://chatgpt.com/dots` opens your dot's chat). It starts with the default profile and stops at the first dot it finds. To use another profile, add `--profile <profile name>` to setup.
+1. Finds Ego Lite, and the Ego Lite profile whose ChatGPT account has a dot (`https://chatgpt.com/dots` opens your dot's chat). It looks first in the profile where it found the dot last time, then in the default profile, and stops at the first dot it finds. To use another profile, add `--profile <profile name>` to setup.
 2. Saves the dot's address, that profile and the model in `~/.config/relay/astra.json`.
 3. Looks for the standing-approval block below in your dot's custom instructions. Without it, your dot asks you to approve every request. With your yes, setup adds it, and saves the earlier text in `~/.config/relay/` first.
 4. Sends one test request, in which Astra reads one line of this skill's own `SKILL.md`. If GPT-6.2 Astra is closed to your account and GPT-6.3 Astra is open, setup switches to it.

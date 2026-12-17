@@ -598,9 +598,11 @@ function runSetup(opts) {
   closeSpace(egoPath, SIGN_IN_SPACE);
 
   const all = found.profiles;
-  const pool = opts.profile ? all.filter((p) => p.id === opts.profile || p.name === opts.profile) : [...all].sort((a, b) => Number(b.isDefault) - Number(a.isDefault));
+  // The profile that held the dot last time first, then the default profile.
+  const rank = (p) => (p.id === old.profileId ? 0 : p.isDefault ? 1 : 2);
+  const pool = opts.profile ? all.filter((p) => p.id === opts.profile || p.name === opts.profile) : [...all].sort((a, b) => rank(a) - rank(b));
   if (!pool.length) die(EXIT.usage, `no Ego Lite profile "${opts.profile}". Profiles: ${all.map((p) => `"${p.name}" (${p.id})`).join(", ")}`);
-  // The default profile first, and no further than the first dot: the other profiles stay untouched.
+  // No further than the first dot: the other profiles stay untouched.
   const seen = [];
   for (const p of pool) {
     say(`looking for a dot in Ego Lite profile "${p.name}"`);

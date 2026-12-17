@@ -64,7 +64,7 @@ Claude 가 요청을 써서 뒤에서 보내고, 답이 오면 보여 줍니다.
 
 ## 설정이 하는 일
 
-1. Ego Lite 와, ChatGPT 계정에 Dot 이 있는 Ego Lite 프로필을 찾습니다(`https://chatgpt.com/dots` 를 열면 그 계정의 Dot 채팅으로 넘어갑니다). 기본 프로필부터 보고, Dot 을 처음 찾은 프로필에서 멈춥니다. 다른 프로필을 쓰려면 설정에 `--profile <프로필 이름>` 을 붙입니다.
+1. Ego Lite 와, ChatGPT 계정에 Dot 이 있는 Ego Lite 프로필을 찾습니다(`https://chatgpt.com/dots` 를 열면 그 계정의 Dot 채팅으로 넘어갑니다). 지난번에 Dot 을 찾은 프로필, 기본 프로필 순으로 보고, Dot 을 처음 찾은 프로필에서 멈춥니다. 다른 프로필을 쓰려면 설정에 `--profile <프로필 이름>` 을 붙입니다.
 2. Dot 주소, 그 프로필, 모델을 `~/.config/relay/astra.json` 에 저장합니다.
 3. Dot 지침에 아래 상시 허용 블록이 있는지 봅니다. 이 블록이 없으면 Dot 이 요청마다 승인을 물어봅니다. 승인하시면 블록을 더하고, 그 전에 원래 지침을 `~/.config/relay/` 에 저장해 둡니다.
 4. 시험 요청을 한 번 보냅니다. Astra 가 이 스킬의 `SKILL.md` 에서 한 줄을 읽어 옵니다. 계정에서 GPT-6.2 Astra 가 막혀 있고 GPT-6.3 Astra 가 열려 있으면 그쪽으로 바꿉니다.
