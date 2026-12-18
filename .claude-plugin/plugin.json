@@ -1,6 +1,6 @@
 {
   "name": "dastra",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Ask GPT-6.2 Astra or GPT-6.2 Sol for a second opinion from Claude Code (or any coding agent), through your ChatGPT dot. Works with Google Chrome or Ego Lite. The agent writes the request, your dot summons Astra (or Sol, when asked) to read your project on this computer (read only), and the answer comes back to the session. One setup command finds your dot, checks every link and sends a test request.",
   "author": {
     "name": "Junhan2",
