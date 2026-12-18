@@ -755,12 +755,15 @@ function runSetup(opts) {
       seen.push({ ...p, ...probe(egoPath, p.id) });
     } catch (error) {
       say(`could not check that profile: ${error.message.slice(0, 120)}`);
-      seen.push(p);
+      seen.push({ ...p, unchecked: true });
     }
     if (seen.at(-1).dot) break;
   }
   const chosen = seen.find((p) => p.dot);
   if (!chosen) {
+    // A profile that could not be checked may hold the dot, so "no dot" or "signed out" would be a guess.
+    const unchecked = seen.find((p) => p.unchecked);
+    if (unchecked) die(EXIT.ego, `${B} could not check the profile "${unchecked.name}" (see the line above), so setup cannot tell whether ChatGPT is signed in there or has a dot. Ask the user to keep ${B} open, then run setup again (or pick a profile with --profile <name>).`);
     if (seen.some((p) => p.signedIn)) die(EXIT.noDot, `ChatGPT is signed in in ${B}, but that account has no dot. Dots come with ChatGPT Plus and Pro where they are available (https://help.openai.com/articles/20001530). Ask the user to create their dot at https://chatgpt.com/dots, then run setup again.`);
     openSignIn(egoPath, pool[0].id);
     die(EXIT.signIn, `ChatGPT is not signed in in ${B}. A ChatGPT sign-in page is now open in ${B}${egoPath.kind === "ego" ? ` (profile "${pool[0].name}")` : " (a window dastra opened)"}. Ask the user to sign in there with the account that has the dot, then run setup again.`);
@@ -772,30 +775,35 @@ function runSetup(opts) {
   say(`found the dot in ${B} profile "${chosen.name}"${egoPath.kind === "ego" ? " (another profile: setup --profile <name>)" : ""}; settings saved in ${CONFIG}`);
 
   const state = instructions(egoPath, config.profileId);
-  if (!state.found) dieWithBlock(EXIT.block, "could not open the dot's custom instructions. Ask the user to add the block above to them by hand (the dot's profile, then Custom instructions), then run setup again.");
-  // An older dastra block is replaced by the current one, never added next to it; that too waits for the user's yes.
-  const older = !state.text.includes(BLOCK) && state.text.includes(BLOCK_BEGIN);
-  if (state.text.includes(BLOCK)) say("standing-approval block: in place");
-  else if (!opts.addBlock && askYesNo(older
-    ? t(`\nDot 지침에 예전 dastra 블록이 있습니다. 위 ${BLOCK_VERSION} 블록(GPT-6.2 Astra, 막히면 GPT-6.2 Sol. GPT-6.3 Astra 는 쓰지 않음)으로 바꿀까요? [y/N] `, `\nYour dot's instructions hold an older dastra block. Replace it with the ${BLOCK_VERSION} block above (GPT-6.2 Astra, then GPT-6.2 Sol if that is closed; GPT-6.3 Astra is not used)? [y/N] `)
-    : t("\n위 블록을 Dot 지침에 더할까요? 없으면 요청마다 Dot 이 승인을 묻습니다. [y/N] ", "\nAdd the block above to your dot's custom instructions? Without it the dot asks you to approve every request. [y/N] "))) opts.addBlock = true;
-  if (state.text.includes(BLOCK)) {
-    // in place
-  } else if (!opts.addBlock && older) dieWithBlock(EXIT.block, `the dot's custom instructions hold an older dastra block. The ${BLOCK_VERSION} block above allows GPT-6.2 Astra and, when that is closed, GPT-6.2 Sol. It does not use GPT-6.3 Astra. Show the block to the user and ask whether to replace the old one. With their yes, run: ${RUN} setup --add-block`);
-  else if (!opts.addBlock) dieWithBlock(EXIT.block, `the dot's custom instructions do not hold the standing-approval block above yet; without it the dot asks the user to approve every request. Show the block to the user and ask whether to add it. With their yes, run: ${RUN} setup --add-block`);
-  else {
-    const rest = stripBlock(state.text).trimEnd();
-    const next = rest ? `${rest}\n\n${BLOCK}` : BLOCK;
-    const saved = replaceInstructions(egoPath, config.profileId, state.text, next);
-    if (!saved.saved) dieWithBlock(EXIT.failed, `could not save the block (${saved.why || `the saved text has ${saved.length} characters, not ${next.length}`}). ${saved.restored ? "The dot's instructions are back as they were" : "Putting the earlier instructions back failed too; ask the user to check them"} (a copy is in ${saved.backup}). Ask the user to add the block above by hand; if the field has a length limit, shorten the other instructions first.`);
-    say(`${older ? `replaced the older dastra block with ${BLOCK_VERSION}` : "added the standing-approval block"} in the dot's custom instructions; the earlier text is in ${saved.backup}`);
+  if (!state.found) {
+    // The page may have changed or loaded too slowly. Do not guess that the block is missing.
+    if (opts.addBlock) dieWithBlock(EXIT.failed, "could not open the dot's custom instructions to add the block. Ask the user to add the block above to them by hand (the dot's profile, then Custom instructions), then run setup again.");
+    say("could not open the dot's custom instructions; the test request will show whether the standing-approval block is in place");
+  } else {
+    // An older dastra block is replaced by the current one, never added next to it; that too waits for the user's yes.
+    const older = !state.text.includes(BLOCK) && state.text.includes(BLOCK_BEGIN);
+    if (state.text.includes(BLOCK)) say("standing-approval block: in place");
+    else if (!opts.addBlock && askYesNo(older
+      ? t(`\nDot 지침에 예전 dastra 블록이 있습니다. 위 ${BLOCK_VERSION} 블록(GPT-6.2 Astra, 막히면 GPT-6.2 Sol. GPT-6.3 Astra 는 쓰지 않음)으로 바꿀까요? [y/N] `, `\nYour dot's instructions hold an older dastra block. Replace it with the ${BLOCK_VERSION} block above (GPT-6.2 Astra, then GPT-6.2 Sol if that is closed; GPT-6.3 Astra is not used)? [y/N] `)
+      : t("\n위 블록을 Dot 지침에 더할까요? 없으면 요청마다 Dot 이 승인을 묻습니다. [y/N] ", "\nAdd the block above to your dot's custom instructions? Without it the dot asks you to approve every request. [y/N] "))) opts.addBlock = true;
+    if (state.text.includes(BLOCK)) {
+      // in place
+    } else if (!opts.addBlock && older) dieWithBlock(EXIT.block, `the dot's custom instructions hold an older dastra block. The ${BLOCK_VERSION} block above allows GPT-6.2 Astra and, when that is closed, GPT-6.2 Sol. It does not use GPT-6.3 Astra. Show the block to the user and ask whether to replace the old one. With their yes, run: ${RUN} setup --add-block`);
+    else if (!opts.addBlock) dieWithBlock(EXIT.block, `the dot's custom instructions do not hold the standing-approval block above yet; without it the dot asks the user to approve every request. Show the block to the user and ask whether to add it. With their yes, run: ${RUN} setup --add-block`);
+    else {
+      const rest = stripBlock(state.text).trimEnd();
+      const next = rest ? `${rest}\n\n${BLOCK}` : BLOCK;
+      const saved = replaceInstructions(egoPath, config.profileId, state.text, next);
+      if (!saved.saved) dieWithBlock(EXIT.failed, `could not save the block (${saved.why || `the saved text has ${saved.length} characters, not ${next.length}`}). ${saved.restored ? "The dot's instructions are back as they were" : "Putting the earlier instructions back failed too; ask the user to check them"} (a copy is in ${saved.backup}). Ask the user to add the block above by hand; if the field has a length limit, shorten the other instructions first.`);
+      say(`${older ? `replaced the older dastra block with ${BLOCK_VERSION}` : "added the standing-approval block"} in the dot's custom instructions; the earlier text is in ${saved.backup}`);
+    }
   }
 
   if (!ORIGIN.startsWith("https://chatgpt.com") || ensureDesktopApp()) {
     // the desktop app is up, or a test server stands in for ChatGPT
   } else if (desktopAppInstalled()) say("the ChatGPT desktop app is not running; the dot reaches this computer through it. Ask the user to open it.");
   else say("the ChatGPT desktop app does not seem to be installed; the dot reaches this computer through it (https://openai.com/chatgpt/download/).");
-  if (!opts.test) return report(config, "ready (test skipped)");
+  if (!opts.test) return report(config, state.found ? "ready (test skipped)" : "ready (test skipped; the standing-approval block was not checked)");
 
   const base = baseOf(config);
   const prompt = "Connection test. In the folder above, open SKILL.md and copy its second line (the one that starts with name:) exactly. Open no other file, and write nothing besides that line and the lines the format asks for.";
@@ -808,6 +816,7 @@ function runSetup(opts) {
   if (!cause && /name:\s*astra\b/.test(reply.text)) return report(saved, `ready: ${saved.model} answered the test through the dot`);
   console.log(reply.text);
   if (cause === "model") dieOnFailure(reply, sent.fellBack);
+  if (cause === "approval" && !state.found) dieWithBlock(EXIT.block, "the dot asked for approval instead of answering the test, so its custom instructions do not hold the standing-approval block above yet. Setup could not open them, so ask the user to add the block by hand (the dot's profile, then Custom instructions), then run setup again.");
   dieOnFailure(reply, sent.fellBack);
   die(EXIT.failed, "the test answer was not the expected line (see above). Run setup again; if it repeats, look at the dot chat.");
 }

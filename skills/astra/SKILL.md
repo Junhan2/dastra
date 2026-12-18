@@ -40,10 +40,10 @@ Setup picks the browser (Ego Lite if installed, else Chrome, Edge, Brave or Chro
 | Code | Meaning | Do |
 |---|---|---|
 | 0 | ready | tell the user it works |
-| 10 | no usable browser, or Ego Lite is closed or too old | follow the last line: usually install Google Chrome (https://www.google.com/chrome/) or the current Node.js LTS, or open Ego Lite / run `ego-browser upgrade`; then run setup again |
+| 10 | no usable browser, Ego Lite is closed or too old, or a profile could not be checked | follow the last line: usually install Google Chrome (https://www.google.com/chrome/) or the current Node.js LTS, open Ego Lite / run `ego-browser upgrade`, or keep the browser open and run setup again. Do not treat an unchecked profile as signed out |
 | 11 | ChatGPT is signed out in dastra's browser | setup opened a ChatGPT sign-in page in that browser; ask the user to sign in there, then run setup again |
 | 12 | the account has no dot | dots come with ChatGPT Plus and Pro where available; the user creates one at https://chatgpt.com/dots, then setup again |
-| 13 | the standing-approval block is missing, or an older one is there | show the user the block setup printed and ask whether to add it, or to replace the older one. Yes: run setup with `--add-block`. No: Astra requests still work with the older block; Sol needs the new one, and without any block the dot asks them to approve each request |
+| 13 | the standing-approval block is missing, or an older one is there | show the user the block setup printed and ask whether to add it, or to replace the older one. Yes: run setup with `--add-block`. When the last line says setup could not open the instructions, the user adds the block by hand instead. No: Astra requests still work with the older block; Sol needs the new one, and without any block the dot asks them to approve each request |
 | 14 | the dot cannot read this computer | the user opens the ChatGPT desktop app on this computer and lets the dot access it (the dot's profile, computer access); then setup again |
 | 15 | the chosen model is not open to the account | Astra closed: setup and ask try GPT-6.2 Sol and keep it. Sol closed, or both closed: tell the user. Do not try GPT-6.3 Astra |
 | 3 | the test did not finish in time | run setup again later |

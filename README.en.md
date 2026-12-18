@@ -96,9 +96,9 @@ The order an agent follows when it reads this README to install dastra. Skip it 
 ## What setup does
 
 1. Picks the browser: Ego Lite when it is installed, otherwise Chrome, Edge, Brave or Chromium, in that order. `--browser ego` or `--browser chrome` chooses.
-2. Finds the profile whose ChatGPT account has a dot (`https://chatgpt.com/dots` opens your dot's chat). When ChatGPT is signed out, it leaves the sign-in page open and stops.
+2. Finds the profile whose ChatGPT account has a dot (`https://chatgpt.com/dots` opens your dot's chat). When ChatGPT is signed out, it leaves the sign-in page open and stops. When a profile cannot be checked, setup stops and says so, instead of guessing that the account is signed out or has no dot.
 3. Saves the browser, the dot's address, the profile and the model in `~/.config/dastra/astra.json`.
-4. Looks for the standing-approval block below in your dot's custom instructions. Without it, your dot asks you to approve every request. With your yes, setup adds it, saving the earlier text in `~/.config/dastra/` first. If the save fails halfway, it puts the earlier text back.
+4. Looks for the standing-approval block below in your dot's custom instructions. Without it, your dot asks you to approve every request. With your yes, setup adds it, saving the earlier text in `~/.config/dastra/` first. If the save fails halfway, it puts the earlier text back. If setup cannot open the instructions, the test request shows whether the block is there.
 5. Starts the ChatGPT desktop app when it is closed (macOS).
 6. Sends one test request, in which GPT-6.2 Astra reads one line of this skill's own `SKILL.md`. When Astra is closed to your account, setup switches to GPT-6.2 Sol and saves it. GPT-6.3 Astra is not used. When an older dastra block is already there, setup asks before replacing it.
 
@@ -140,7 +140,7 @@ Run `doctor` first. It checks every link in order and says what to do for each f
 
 | Exit code | Meaning |
 |---|---|
-| 10 | no usable browser (install Chrome, or Node.js 22), or Ego Lite is closed or too old |
+| 10 | no usable browser (install Chrome, or Node.js 22), Ego Lite is closed or too old, or a profile could not be checked |
 | 11 | ChatGPT is signed out in dastra's browser (setup leaves the sign-in page open) |
 | 12 | the ChatGPT account has no dot |
 | 13 | the standing-approval block is missing, or an older block that does not allow Sol is there |

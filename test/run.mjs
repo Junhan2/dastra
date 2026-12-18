@@ -90,6 +90,29 @@ await test("setup --add-block saves the block, keeps the old text and passes the
   expect(fs.readdirSync(env.DASTRA_CONFIG_DIR).some((f) => f.startsWith("instructions-before-")), "no backup of the earlier instructions");
 });
 
+await test("setup --no-test says the block was not checked when the instructions page will not open", async () => {
+  mock.flags({ hideInstructions: true });
+  const r = await run(["setup", "--no-test", ...B]);
+  mock.flags({ hideInstructions: false });
+  expect(r.code === 0 && /standing-approval block was not checked/.test(r.out), "expected the unchecked wording", r);
+});
+
+await test("setup --add-block asks for the block by hand when the instructions page will not open", async () => {
+  const before = mock.state.instructions;
+  mock.flags({ hideInstructions: true });
+  const r = await run(["setup", "--add-block", ...B]);
+  mock.flags({ hideInstructions: false });
+  expect(r.code === 1 && /add the block above to them by hand/.test(r.err), "expected the hand-add stop", r);
+  expect(mock.state.instructions === before, "instructions changed");
+});
+
+await test("approval during the test, with the instructions page closed, says to add the block by hand", async () => {
+  mock.flags({ hideInstructions: true, askApproval: true });
+  const r = await run(["setup", ...B]);
+  mock.flags({ hideInstructions: false, askApproval: false });
+  expect(r.code === 13 && /add the block by hand/.test(r.err), "expected the hand-add approval stop", r);
+});
+
 let lastId = null;
 await test("ask with the request as words", async () => {
   const r = await run(["ask", "--project", ROOT, "why", "is", "the", "sky", "blue?"]);
@@ -234,10 +257,10 @@ await test("uninstall takes the block out and deletes the settings", async () =>
   expect(!fs.existsSync(path.join(env.DASTRA_CONFIG_DIR, "astra.json")), "settings still there");
 });
 
-await mock.close();
 if (browser === "chrome") {
-  // Close the test browser: it was started with the temporary profile. Bound every wait, because a
-  // debug port that accepts the connection and then never answers used to keep the run open.
+  // Close the test browser before the stand-in server. Chrome keeps a connection open, and the
+  // server would wait for that connection forever. Bound every wait: a debug port that accepts
+  // the connection and then never answers used to keep the run open.
   try {
     const [port] = fs.readFileSync(path.join(env.DASTRA_CHROME_PROFILE, "DevToolsActivePort"), "utf8").split(/\r?\n/);
     const { webSocketDebuggerUrl } = await (await fetch(`http://127.0.0.1:${port}/json/version`, { signal: AbortSignal.timeout(3000) })).json();
@@ -260,6 +283,7 @@ if (browser === "chrome") {
     // already closed
   }
 }
+await mock.close();
 if (!keep) fs.rmSync(tmp, { recursive: true, force: true });
 const failed = results.filter((r) => !r.ok).length;
 console.log(`\n${results.length - failed} passed, ${failed} failed`);

@@ -13,6 +13,7 @@ export function startMock() {
     block62: false, // GPT-6.2 Astra is closed to the account
     blockSol: false, // GPT-6.2 Sol is closed to the account
     askApproval: false, // the dot asks for approval instead of answering
+    hideInstructions: false, // the custom-instructions page has no field
     replyDelayMs: 1500,
     instructions: "Answer in English.",
     messages: [],
@@ -109,7 +110,7 @@ save.addEventListener("click", () => { save.disabled = true; setTimeout(() => fe
     if (p === "/dots") return go(state.noDot ? "/" : "/dots/home");
     if (p === "/dots/home") return go(`/dots/${DOT}`);
     if (p === `/dots/${DOT}`) return html(chatPage);
-    if (p === "/settings/personalization") return html(settingsPage());
+    if (p === "/settings/personalization") return html(state.hideInstructions ? "<!doctype html><title>Personalization</title><main>unavailable</main>" : settingsPage());
     if (p === "/") return html("<!doctype html><title>ChatGPT</title><main>Home</main>");
     res.writeHead(404).end("not found");
   });
@@ -120,7 +121,16 @@ save.addEventListener("click", () => { save.disabled = true; setTimeout(() => fe
         origin,
         state,
         flags: (f) => Object.assign(state, f),
-        close: () => new Promise((r) => server.close(r)),
+        close: () => new Promise((resolve) => {
+          const timer = setTimeout(() => {
+            server.closeAllConnections();
+            resolve();
+          }, 2000);
+          server.close(() => {
+            clearTimeout(timer);
+            resolve();
+          });
+        }),
       });
     });
   });
