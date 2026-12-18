@@ -6,7 +6,7 @@ allowed-tools: Bash(node "${CLAUDE_SKILL_DIR}/scripts/dastra.mjs" *)
 
 # Ask Astra through the dot
 
-The request goes into the user's ChatGPT dot chat through a browser dastra drives: Ego Lite when it is installed, otherwise Google Chrome, Edge, Brave or Chromium with a profile of dastra's own. The dot summons the saved model (GPT-6.2 Astra unless setup saved another), which reads the project folder on this computer, read only, and answers in the chat; the script brings that answer back here. GPT-6.3 Astra is the stand-in when GPT-6.2 Astra is closed to the account. GPT-6.2 Sol is used only when the user names Sol.
+The request goes into the user's ChatGPT dot chat through a browser dastra drives: Ego Lite when it is installed, otherwise Google Chrome, Edge, Brave or Chromium with a profile of dastra's own. The dot summons GPT-6.2 Astra (the saved model, unless a closed Astra has already switched it to GPT-6.2 Sol). When Astra is closed to the account, dastra asks GPT-6.2 Sol and keeps Sol. GPT-6.3 Astra is not used. The model reads the project folder on this computer, read only, and answers in the chat; the script brings that answer back here.
 
 ## Ask
 
@@ -17,7 +17,7 @@ The request goes into the user's ChatGPT dot chat through a browser dastra drive
    node "${CLAUDE_SKILL_DIR}/scripts/dastra.mjs" ask --project <project root> --file <request file>
    ```
 
-   Options: `--model sol` when the user asked for Sol (also `astra`, `6.3`, `"GPT-6.2 Sol"`; this request only, the saved model stays), `--effort <level>` (default `ultra`), `--timeout <minutes>` (default 30). `read <id>` reads the answer to a request that timed out, without sending it again. `check` opens the dot chat and sends nothing. `doctor` checks every link (Node.js, browser, ChatGPT desktop app, settings, dot chat) and prints the one next step for each that fails; add `--json` to read it as data. `setup --model sol` makes Sol the saved default.
+   Options: `--model sol` when the user asked for Sol (also `astra` or `"GPT-6.2 Astra"`). A Sol request does not change the saved model. If the request uses Astra and Astra is closed, dastra asks Sol and saves Sol. Do not pass GPT-6.3 Astra. `--effort <level>` (default `ultra`), `--timeout <minutes>` (default 30). `read <id>` reads the answer to a request that timed out, without sending it again. `check` opens the dot chat and sends nothing. `doctor` checks every link (Node.js, browser, ChatGPT desktop app, settings, dot chat) and prints the one next step for each that fails; add `--json` to read it as data. `setup --model sol` makes Sol the saved default. `setup --model astra` makes Astra the saved default again.
 
 The dot knows nothing about this conversation. Say what you want, which files or commit, what you already ruled out, and the shape of the answer (a verdict, findings with file:line, or a unified diff). When `--project` is wider than one project, list what must not be opened: secrets and credentials, conversation logs and shell histories, personal files, and other people's material.
 
@@ -45,7 +45,7 @@ Setup picks the browser (Ego Lite if installed, else Chrome, Edge, Brave or Chro
 | 12 | the account has no dot | dots come with ChatGPT Plus and Pro where available; the user creates one at https://chatgpt.com/dots, then setup again |
 | 13 | the standing-approval block is missing, or an older one is there | show the user the block setup printed and ask whether to add it, or to replace the older one. Yes: run setup with `--add-block`. No: Astra requests still work with the older block; Sol needs the new one, and without any block the dot asks them to approve each request |
 | 14 | the dot cannot read this computer | the user opens the ChatGPT desktop app on this computer and lets the dot access it (the dot's profile, computer access); then setup again |
-| 15 | the chosen model is not open to the account | for Astra, run setup again (it tries GPT-6.2 Astra, then GPT-6.3 Astra). For Sol, tell the user and ask again with `--model astra` |
+| 15 | the chosen model is not open to the account | Astra closed: setup and ask try GPT-6.2 Sol and keep it. Sol closed, or both closed: tell the user. Do not try GPT-6.3 Astra |
 | 3 | the test did not finish in time | run setup again later |
 
 Never add the block without the user's yes, and never answer the dot's approval questions for the user: the block tells the dot to refuse approvals relayed by Claude Code.
@@ -68,7 +68,7 @@ Never add the block without the user's yes, and never answer the dot's approval 
 | `the dot's message box already holds unsent text` | the user has a draft of their own there; ask before touching it |
 | exit 13, `the dot asked for approval instead of answering` | run setup; it checks the block |
 | exit 14, `the dot could not read this computer` | the user opens the ChatGPT desktop app on this computer and lets the dot access it; then run setup again |
-| exit 15, `... is not supported when using Codex with a ChatGPT account` | the model that was asked for is closed. Run setup again for Astra (it tries GPT-6.2, then GPT-6.3). For Sol, ask again with `--model astra` |
+| exit 15, `... is not supported when using Codex with a ChatGPT account` | GPT-6.2 Astra is closed, so dastra tries GPT-6.2 Sol. If Sol is closed too, tell the user. GPT-6.3 Astra is not a stand-in |
 | exit 1, `the dot could not carry out the request` | tell the user the reason the dot gave in the answer printed above |
 | exit 3, no closing line after the timeout | `read <id>` later |
 

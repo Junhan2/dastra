@@ -78,7 +78,7 @@ await test("no dot on the account: exit 12", async () => {
 
 await test("setup without the block stops with exit 13 and prints it", async () => {
   const r = await run(["setup", ...B]);
-  expect(r.code === 13 && r.out.includes("dastra:standing-approval BEGIN v2") && r.out.includes("GPT-6.2 Sol"), "expected exit 13 with the v2 block", r);
+  expect(r.code === 13 && r.out.includes("dastra:standing-approval BEGIN v3") && r.out.includes("GPT-6.2 Sol") && !r.out.includes("GPT-6.3"), "expected exit 13 with the v3 block", r);
   expect(mock.state.instructions === "Answer in English.", "instructions must be untouched");
 });
 
@@ -138,18 +138,6 @@ await test("approval asked instead of an answer: exit 13", async () => {
   expect(r.code === 13, "expected exit 13", r);
 });
 
-await test("GPT-6.2 Astra closed: setup switches to GPT-6.3 Astra", async () => {
-  mock.flags({ block62: true });
-  const r = await run(["setup", ...B]);
-  mock.flags({ block62: false });
-  expect(r.code === 0 && config().model === "GPT-6.3 Astra", "expected the switch", r);
-});
-
-await test("ask after the switch uses GPT-6.3 Astra", async () => {
-  const r = await run(["ask", "--project", ROOT, "after switch"]);
-  expect(r.code === 0 && r.out.includes("Model: GPT-6.3 Astra"), "expected GPT-6.3 Astra", r);
-});
-
 await test("an unknown model name is rejected before anything is sent", async () => {
   const before = mock.state.messages.length;
   const r = await run(["ask", "--model", "nope", "hi"]);
@@ -157,20 +145,61 @@ await test("an unknown model name is rejected before anything is sent", async ()
   expect(mock.state.messages.length === before, "a rejected model was sent");
 });
 
-await test("ask --model sol summons GPT-6.2 Sol and leaves the saved model", async () => {
+await test("GPT-6.3 Astra is rejected", async () => {
+  const before = mock.state.messages.length;
+  const r = await run(["ask", "--model", "6.3", "hi"]);
+  expect(r.code === 2 && /GPT-6\.3 Astra is not used/.test(r.err), "expected 6.3 to be refused", r);
+  expect(mock.state.messages.length === before, "a rejected model was sent");
+});
+
+await test("ask --model sol summons GPT-6.2 Sol and leaves Astra saved", async () => {
   const r = await run(["ask", "--model", "sol", "--project", ROOT, "sol question"]);
   const sent = mock.state.messages.filter((m) => !m.dot).at(-1)?.text || "";
   expect(r.code === 0 && r.out.includes("Model: GPT-6.2 Sol") && r.out.includes("Answer to: sol question"), "expected a Sol answer", r);
   expect(sent.includes("Summon one GPT-6.2 Sol"), "the request did not name Sol");
-  expect(config().model === "GPT-6.3 Astra", "ask --model changed the saved model");
+  expect(config().model === "GPT-6.2 Astra", "ask --model changed the saved model");
 });
 
 await test("Sol closed: that request fails and Astra stays the saved model", async () => {
   mock.flags({ blockSol: true });
   const r = await run(["ask", "--model", "sol", "--project", ROOT, "blocked sol"]);
   mock.flags({ blockSol: false });
-  expect(r.code === 15 && /astra/i.test(r.err), "expected exit 15 pointing back to Astra", r);
-  expect(config().model === "GPT-6.3 Astra", "a failed Sol request changed the saved model");
+  expect(r.code === 15 && /GPT-6\.2 Sol is not open/.test(r.err) && !/6\.3/.test(r.err), "expected exit 15 for Sol", r);
+  expect(config().model === "GPT-6.2 Astra", "a failed Sol request changed the saved model");
+});
+
+await test("GPT-6.2 Astra closed: setup switches to GPT-6.2 Sol", async () => {
+  mock.flags({ block62: true });
+  const r = await run(["setup", ...B]);
+  mock.flags({ block62: false });
+  expect(r.code === 0 && config().model === "GPT-6.2 Sol", "expected the switch to Sol", r);
+  expect(!/6\.3/.test(r.out + r.err), "setup mentioned 6.3", r);
+});
+
+await test("ask after the switch uses GPT-6.2 Sol", async () => {
+  const r = await run(["ask", "--project", ROOT, "after switch"]);
+  expect(r.code === 0 && r.out.includes("Model: GPT-6.2 Sol"), "expected GPT-6.2 Sol", r);
+});
+
+await test("an ask falls back to Sol when saved Astra is closed", async () => {
+  const saved = config();
+  saved.model = "GPT-6.2 Astra";
+  fs.writeFileSync(path.join(env.DASTRA_CONFIG_DIR, "astra.json"), `${JSON.stringify(saved, null, 2)}\n`);
+  mock.flags({ block62: true });
+  const r = await run(["ask", "--project", ROOT, "fallback please"]);
+  mock.flags({ block62: false });
+  expect(r.code === 0 && r.out.includes("Model: GPT-6.2 Sol") && r.out.includes("Answer to: fallback please"), "expected Sol fallback", r);
+  expect(config().model === "GPT-6.2 Sol", "fallback did not save Sol");
+});
+
+await test("Astra and Sol both closed: setup exits 15 and does not use 6.3", async () => {
+  const saved = config();
+  saved.model = "GPT-6.2 Astra";
+  fs.writeFileSync(path.join(env.DASTRA_CONFIG_DIR, "astra.json"), `${JSON.stringify(saved, null, 2)}\n`);
+  mock.flags({ block62: true, blockSol: true });
+  const r = await run(["setup", ...B]);
+  mock.flags({ block62: false, blockSol: false });
+  expect(r.code === 15 && /neither/.test(r.err) && !/6\.3/.test(r.err), "expected exit 15 with no 6.3", r);
 });
 
 await test("setup --model sol saves GPT-6.2 Sol as the default", async () => {
@@ -194,7 +223,7 @@ await test("setup --add-block replaces the older block and keeps the earlier tex
   expect(r.code === 0, "replace failed", r);
   const text = mock.state.instructions;
   expect(text.startsWith("Answer in English."), "earlier text lost");
-  expect(text.includes("BEGIN v2") && text.includes("GPT-6.2 Sol") && !text.includes("BEGIN v1"), "v2 block missing");
+  expect(text.includes("BEGIN v3") && text.includes("GPT-6.2 Sol") && !text.includes("GPT-6.3") && !text.includes("BEGIN v1"), "v3 block missing");
   expect((text.match(/standing-approval BEGIN/g) || []).length === 1, "more than one block");
 });
 
