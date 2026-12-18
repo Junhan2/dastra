@@ -99,7 +99,7 @@ await test("no dot on the account: exit 12", async () => {
 
 await test("setup without the block stops with exit 13 and prints it", async () => {
   const r = await run(["setup", ...B]);
-  expect(r.code === 13 && r.out.includes("dastra:standing-approval BEGIN v3") && r.out.includes("GPT-6.2 Sol") && !r.out.includes("GPT-6.3"), "expected exit 13 with the v3 block", r);
+  expect(r.code === 13 && r.out.includes("dastra:standing-approval BEGIN v4") && r.out.includes("GPT-6.2 Astra or GPT-6.2 Sol") && !r.out.includes("GPT-6.3"), "expected exit 13 with the v4 block", r);
   expect(mock.state.instructions === "Answer in English.", "instructions must be untouched");
 });
 
@@ -268,7 +268,7 @@ await test("setup --add-block replaces the older block and keeps the earlier tex
   expect(r.code === 0, "replace failed", r);
   const text = mock.state.instructions;
   expect(text.startsWith("Answer in English."), "earlier text lost");
-  expect(text.includes("BEGIN v3") && text.includes("GPT-6.2 Sol") && !text.includes("GPT-6.3") && !text.includes("BEGIN v1"), "v3 block missing");
+  expect(text.includes("BEGIN v4") && text.includes("GPT-6.2 Astra or GPT-6.2 Sol") && !text.includes("GPT-6.3") && !text.includes("BEGIN v1"), "v4 block missing");
   expect((text.match(/standing-approval BEGIN/g) || []).length === 1, "more than one block");
 });
 
