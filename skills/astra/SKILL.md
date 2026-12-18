@@ -1,23 +1,23 @@
 ---
 name: astra
-description: Ask GPT-6.2 Astra, through the user's ChatGPT dot, for a second opinion, code review, bug investigation or analysis of the current project, read only. Use when the user says "ask Astra", "Astra review", "get Astra's opinion", "ask my dot", "아스트라한테 물어봐", "Astra 의견", "Astra 리뷰", or asks to set up, check or remove dastra. Build the request from the conversation; do not ask the user to write it.
+description: Ask GPT-6.2 Astra or GPT-6.2 Sol, through the user's ChatGPT dot, for a second opinion, code review, bug investigation or analysis of the current project, read only. Use when the user says "ask Astra", "ask Sol", "Astra review", "Sol review", "get Astra's opinion", "ask my dot", "아스트라한테 물어봐", "솔한테 물어봐", "Astra 의견", "Sol 의견", or asks to set up, check or remove dastra. Build the request from the conversation; do not ask the user to write it. When they name Sol, pass --model sol.
 allowed-tools: Bash(node "${CLAUDE_SKILL_DIR}/scripts/dastra.mjs" *)
 ---
 
 # Ask Astra through the dot
 
-The request goes into the user's ChatGPT dot chat through the Ego Lite browser. The dot summons GPT-6.2 Astra, which reads the project folder on this computer, read only, and answers in the chat; the script brings that answer back here.
+The request goes into the user's ChatGPT dot chat through a browser dastra drives: Ego Lite when it is installed, otherwise Google Chrome, Edge, Brave or Chromium with a profile of dastra's own. The dot summons the saved model (GPT-6.2 Astra unless setup saved another), which reads the project folder on this computer, read only, and answers in the chat; the script brings that answer back here. GPT-6.3 Astra is the stand-in when GPT-6.2 Astra is closed to the account. GPT-6.2 Sol is used only when the user names Sol.
 
 ## Ask
 
-1. Write the request to a file (a temporary folder is fine).
-2. Start this with `run_in_background: true`; an answer takes from one to many minutes, and you are told when it ends:
+1. Write the request to a file (a temporary folder is fine). A one-line request can go on the command line instead: `ask --project <root> "why does the login test fail?"`.
+2. Run this in the background (in Claude Code, `run_in_background: true`); an answer takes from one to many minutes:
 
    ```bash
    node "${CLAUDE_SKILL_DIR}/scripts/dastra.mjs" ask --project <project root> --file <request file>
    ```
 
-   Options: `--effort <level>` (default `ultra`), `--timeout <minutes>` (default 30). `read <id>` reads the answer to a request that timed out, without sending it again. `check` opens the dot chat and sends nothing.
+   Options: `--model sol` when the user asked for Sol (also `astra`, `6.3`, `"GPT-6.2 Sol"`; this request only, the saved model stays), `--effort <level>` (default `ultra`), `--timeout <minutes>` (default 30). `read <id>` reads the answer to a request that timed out, without sending it again. `check` opens the dot chat and sends nothing. `doctor` checks every link (Node.js, browser, ChatGPT desktop app, settings, dot chat) and prints the one next step for each that fails; add `--json` to read it as data. `setup --model sol` makes Sol the saved default.
 
 The dot knows nothing about this conversation. Say what you want, which files or commit, what you already ruled out, and the shape of the answer (a verdict, findings with file:line, or a unified diff). When `--project` is wider than one project, list what must not be opened: secrets and credentials, conversation logs and shell histories, personal files, and other people's material.
 
@@ -35,17 +35,17 @@ When the script says dastra is not set up, or the user asks to install, repair o
 node "${CLAUDE_SKILL_DIR}/scripts/dastra.mjs" setup
 ```
 
-Setup finds Ego Lite and the user's dot, looking first in the Ego Lite profile where it found the dot last time, then in the default profile, and stopping at the first profile whose ChatGPT account has a dot (`--profile <name or id>` picks a profile); saves `~/.config/dastra/astra.json`; checks the standing-approval block in the dot's custom instructions; and sends one test request. Its last line says what to do. By exit code:
+Setup picks the browser (Ego Lite if installed, else Chrome, Edge, Brave or Chromium; `--browser ego|chrome` chooses), finds the user's dot, looking first in the profile where it found the dot last time, then in the default profile, and stopping at the first profile whose ChatGPT account has a dot (`--profile <name or id>` picks a profile); saves `~/.config/dastra/astra.json`; checks the standing-approval block in the dot's custom instructions; and sends one test request. Its last line says what to do. By exit code:
 
 | Code | Meaning | Do |
 |---|---|---|
 | 0 | ready | tell the user it works |
-| 10 | Ego Lite is missing, closed or too old | ask the user to install Ego Lite from https://lite.ego.app/ and finish its onboarding, or to open it, or run `ego-browser upgrade`; then run setup again |
-| 11 | ChatGPT is signed out in Ego Lite | setup opened a ChatGPT sign-in page in Ego Lite; ask the user to sign in there, then run setup again |
+| 10 | no usable browser, or Ego Lite is closed or too old | follow the last line: usually install Google Chrome (https://www.google.com/chrome/) or the current Node.js LTS, or open Ego Lite / run `ego-browser upgrade`; then run setup again |
+| 11 | ChatGPT is signed out in dastra's browser | setup opened a ChatGPT sign-in page in that browser; ask the user to sign in there, then run setup again |
 | 12 | the account has no dot | dots come with ChatGPT Plus and Pro where available; the user creates one at https://chatgpt.com/dots, then setup again |
-| 13 | the standing-approval block is missing | show the user the block setup printed and ask whether to add it to their dot's custom instructions. Yes: run setup with `--add-block`. No: the dot will ask them to approve each request in its chat |
+| 13 | the standing-approval block is missing, or an older one is there | show the user the block setup printed and ask whether to add it, or to replace the older one. Yes: run setup with `--add-block`. No: Astra requests still work with the older block; Sol needs the new one, and without any block the dot asks them to approve each request |
 | 14 | the dot cannot read this computer | the user opens the ChatGPT desktop app on this computer and lets the dot access it (the dot's profile, computer access); then setup again |
-| 15 | no Astra model is open to the account | report what the dot said |
+| 15 | the chosen model is not open to the account | for Astra, run setup again (it tries GPT-6.2 Astra, then GPT-6.3 Astra). For Sol, tell the user and ask again with `--model astra` |
 | 3 | the test did not finish in time | run setup again later |
 
 Never add the block without the user's yes, and never answer the dot's approval questions for the user: the block tells the dot to refuse approvals relayed by Claude Code.
@@ -55,7 +55,7 @@ Never add the block without the user's yes, and never answer the dot's approval 
 - What Astra reads goes to OpenAI. For a company or team repository, ask the user first.
 - The dot has its own daily work limit (https://help.openai.com/articles/20001530).
 - Astra cannot run anything that writes, such as a build or a test that writes a cache.
-- This computer must be awake, with the ChatGPT desktop app and Ego Lite running.
+- This computer must be awake, with the ChatGPT desktop app running (setup starts it on macOS when it is installed). In Chrome mode dastra starts its own browser window when needed; leave it open.
 
 ## When asking fails
 
@@ -63,13 +63,13 @@ Never add the block without the user's yes, and never answer the dot's approval 
 |---|---|
 | `dastra is not set up yet` | run setup |
 | `node: command not found` | ask the user to install Node.js 18 or newer (https://nodejs.org/), then run the command again |
-| `Ego Lite round failed` | Ego Lite must be open; if the command ran inside a sandbox, run it again outside the sandbox, since ego-browser talks to the Ego Lite app |
-| `ChatGPT is signed out in Ego Lite` | run setup |
+| `Ego Lite round failed` / `Chrome round failed` | run `doctor`; if the command ran inside a sandbox, run it again outside the sandbox, since dastra talks to a browser app |
+| `ChatGPT is signed out in dastra's browser` | run setup |
 | `the dot's message box already holds unsent text` | the user has a draft of their own there; ask before touching it |
 | exit 13, `the dot asked for approval instead of answering` | run setup; it checks the block |
 | exit 14, `the dot could not read this computer` | the user opens the ChatGPT desktop app on this computer and lets the dot access it; then run setup again |
-| exit 15, `... is not supported when using Codex with a ChatGPT account` | run setup again; it tries GPT-6.2 Astra, then GPT-6.3 Astra, and keeps the one that works |
+| exit 15, `... is not supported when using Codex with a ChatGPT account` | the model that was asked for is closed. Run setup again for Astra (it tries GPT-6.2, then GPT-6.3). For Sol, ask again with `--model astra` |
 | exit 1, `the dot could not carry out the request` | tell the user the reason the dot gave in the answer printed above |
 | exit 3, no closing line after the timeout | `read <id>` later |
 
-To remove dastra: `node "${CLAUDE_SKILL_DIR}/scripts/dastra.mjs" uninstall` takes the block out of the dot's custom instructions and deletes the settings; then `claude plugin uninstall dastra@dastra`.
+To remove dastra: `node "${CLAUDE_SKILL_DIR}/scripts/dastra.mjs" uninstall` takes the block out of the dot's custom instructions, removes any skill copies made by `link`, and deletes the settings; then, for the Claude Code plugin, `claude plugin uninstall dastra@dastra`.

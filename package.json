@@ -1,0 +1,15 @@
+{
+  "name": "dastra",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Ask GPT-6.2 Astra or GPT-6.2 Sol for a second opinion from your coding agent, through your ChatGPT dot.",
+  "type": "module",
+  "bin": { "dastra": "skills/astra/scripts/dastra.mjs" },
+  "scripts": {
+    "test": "node test/run.mjs",
+    "test:ego": "node test/run.mjs --browser ego",
+    "doctor": "node skills/astra/scripts/dastra.mjs doctor"
+  },
+  "engines": { "node": ">=18" },
+  "license": "MIT"
+}
