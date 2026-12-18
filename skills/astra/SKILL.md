@@ -40,10 +40,10 @@ Setup finds Ego Lite and the user's dot, looking first in the Ego Lite profile w
 | Code | Meaning | Do |
 |---|---|---|
 | 0 | ready | tell the user it works |
-| 10 | Ego Lite is missing, closed or too old | ask the user to install Ego Lite from https://lite.ego.app/ and finish its onboarding, or to open it, or run `ego-browser upgrade`; then run setup again |
+| 10 | Ego Lite is missing, closed or too old, or could not check a profile | ask the user to install Ego Lite from https://lite.ego.app/ and finish its onboarding, or to open it, or run `ego-browser upgrade`; then run setup again |
 | 11 | ChatGPT is signed out in Ego Lite | setup opened a ChatGPT sign-in page in Ego Lite; ask the user to sign in there, then run setup again |
 | 12 | the account has no dot | dots come with ChatGPT Plus and Pro where available; the user creates one at https://chatgpt.com/dots, then setup again |
-| 13 | the standing-approval block is missing | show the user the block setup printed and ask whether to add it to their dot's custom instructions. Yes: run setup with `--add-block`. No: the dot will ask them to approve each request in its chat |
+| 13 | the standing-approval block is missing | show the user the block setup printed and ask whether to add it to their dot's custom instructions. Yes: run setup with `--add-block` (when the last line says setup could not open the instructions, the user adds the block by hand instead). No: the dot will ask them to approve each request in its chat |
 | 14 | the dot cannot read this computer | the user opens the ChatGPT desktop app on this computer and lets the dot access it (the dot's profile, computer access); then setup again |
 | 15 | no Astra model is open to the account | report what the dot said |
 | 3 | the test did not finish in time | run setup again later |

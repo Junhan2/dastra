@@ -78,7 +78,7 @@ Claude writes the request, sends it in the background and shows you Astra's answ
 
 1. Finds Ego Lite, and the Ego Lite profile whose ChatGPT account has a dot (`https://chatgpt.com/dots` opens your dot's chat). It looks first in the profile where it found the dot last time, then in the default profile, and stops at the first dot it finds. To use another profile, add `--profile <profile name>` to setup.
 2. Saves the dot's address, that profile and the model in `~/.config/dastra/astra.json`.
-3. Looks for the standing-approval block below in your dot's custom instructions. Without it, your dot asks you to approve every request. With your yes, setup adds it, and saves the earlier text in `~/.config/dastra/` first.
+3. Looks for the standing-approval block below in your dot's custom instructions. Without it, your dot asks you to approve every request. With your yes, setup adds it, and saves the earlier text in `~/.config/dastra/` first. If setup cannot open them, the test request in step 4 shows whether the block is there.
 4. Sends one test request, in which Astra reads one line of this skill's own `SKILL.md`. If GPT-6.2 Astra is closed to your account and GPT-6.3 Astra is open, setup switches to it.
 
 <details>
@@ -116,7 +116,7 @@ Run setup again. It checks every link in order, and its last line says what to f
 
 | Exit code | Meaning |
 |---|---|
-| 10 | Ego Lite is missing, closed or too old |
+| 10 | Ego Lite is missing, closed or too old, or could not check a profile |
 | 11 | ChatGPT is signed out in Ego Lite (setup opens the sign-in page) |
 | 12 | the ChatGPT account has no dot |
 | 13 | the standing-approval block is not in your dot's custom instructions |

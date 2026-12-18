@@ -620,12 +620,15 @@ function runSetup(opts) {
       seen.push({ ...p, ...probe(egoPath, p.id) });
     } catch (error) {
       say(`could not check that profile: ${error.message.slice(0, 120)}`);
-      seen.push(p);
+      seen.push({ ...p, unchecked: true });
     }
     if (seen.at(-1).dot) break;
   }
   const chosen = seen.find((p) => p.dot);
   if (!chosen) {
+    // A profile that could not be checked may hold the dot, so "no dot" or "signed out" would be a guess.
+    const unchecked = seen.find((p) => p.unchecked);
+    if (unchecked) die(EXIT.ego, `Ego Lite could not check the profile "${unchecked.name}" (see the line above), so setup cannot tell whether ChatGPT is signed in there or has a dot. Ask the user to keep the Ego Lite app open, then run setup again (or pick a profile with --profile <name>).`);
     if (seen.some((p) => p.signedIn)) die(EXIT.noDot, "ChatGPT is signed in in Ego Lite, but that account has no dot. Dots come with ChatGPT Plus and Pro where they are available (https://help.openai.com/articles/20001530). Ask the user to create their dot at https://chatgpt.com/dots, then run setup again.");
     openSignIn(egoPath, pool[0].id);
     die(EXIT.signIn, `ChatGPT is not signed in in Ego Lite. A ChatGPT sign-in page is now open in Ego Lite (profile "${pool[0].name}"). Ask the user to sign in there, then run setup again.`);
@@ -637,8 +640,11 @@ function runSetup(opts) {
   say(`found the dot in Ego Lite profile "${chosen.name}" (another profile: setup --profile <name>); settings saved in ${CONFIG}`);
 
   const state = instructions(egoPath, config.profileId);
-  if (!state.found) dieWithBlock(EXIT.block, "could not open the dot's custom instructions. Ask the user to add the block above to them by hand (the dot's profile, then Custom instructions), then run setup again.");
-  if (state.text.includes(BLOCK)) say("standing-approval block: in place");
+  if (!state.found) {
+    // The page may have changed or loaded too slowly; the test below still shows whether the dot asks for approval.
+    if (opts.addBlock) dieWithBlock(EXIT.failed, "could not open the dot's custom instructions to add the block. Ask the user to add the block above to them by hand (the dot's profile, then Custom instructions), then run setup again.");
+    say("could not open the dot's custom instructions; the test request will show whether the standing-approval block is in place");
+  } else if (state.text.includes(BLOCK)) say("standing-approval block: in place");
   else if (!opts.addBlock) dieWithBlock(EXIT.block, `the dot's custom instructions do not hold the standing-approval block above yet; without it the dot asks the user to approve every request. Show the block to the user and ask whether to add it. With their yes, run: ${RUN} setup --add-block`);
   else {
     const rest = stripBlock(state.text).trimEnd();
@@ -649,7 +655,7 @@ function runSetup(opts) {
   }
 
   if (!desktopAppRunning()) say("the ChatGPT desktop app does not seem to be running; the dot reaches this computer through it.");
-  if (!opts.test) return report(config, "ready (test skipped)");
+  if (!opts.test) return report(config, state.found ? "ready (test skipped)" : "ready (test skipped; the standing-approval block was not checked)");
 
   const base = baseOf(config);
   const prompt = "Connection test. In the folder above, open SKILL.md and copy its second line (the one that starts with name:) exactly. Open no other file, and write nothing besides that line and the lines the format asks for.";
@@ -664,9 +670,11 @@ function runSetup(opts) {
     }
   }
   if (!reply.done) die(EXIT.timeout, `the dot did not finish the test within ${opts.timeoutMin} minutes. Run setup again later, or read the answer with: ${RUN} read ${reply.id}`);
-  if (/name:\s*astra\b/.test(reply.text)) return report(config, `ready: ${config.model} answered the test through the dot`);
+  const failure = failureOf(reply);
+  if (!failure && /name:\s*astra\b/.test(reply.text)) return report(config, `ready: ${config.model} answered the test through the dot`);
   console.log(reply.text);
-  if (failureOf(reply) === "model") die(EXIT.model, "no Astra model is open to this ChatGPT account through the dot (see the answer above).");
+  if (failure === "model") die(EXIT.model, "no Astra model is open to this ChatGPT account through the dot (see the answer above).");
+  if (failure === "approval" && !state.found) dieWithBlock(EXIT.block, "the dot asked for approval instead of answering the test, so its custom instructions do not hold the standing-approval block above yet. Setup could not open them, so ask the user to add the block by hand (the dot's profile, then Custom instructions), then run setup again.");
   dieOnFailure(reply);
   die(EXIT.failed, "the test answer was not the expected line (see above). Run setup again; if it repeats, look at the dot chat.");
 }
