@@ -36,6 +36,18 @@ Then run setup. The path is the `installPath` that `claude plugin list --json` s
 node "<installPath>/skills/astra/scripts/dastra.mjs" setup
 ```
 
+To use it in the session you installed it from, type `/reload-plugins` first. A new session picks it up by itself.
+
+## Install steps Claude follows
+
+The order Claude follows when it reads this README to install dastra. Skip it if you install by hand.
+
+1. Check `node --version`. If there is no `node`, or it is older than 18, ask the user to install Node.js 18 or newer (https://nodejs.org/) and continue once they have.
+2. Run `claude plugin marketplace add Junhan2/dastra`, then `claude plugin install dastra@dastra`. If the shell has no `claude` command, ask the user to type `/plugin marketplace add Junhan2/dastra` and then `/plugin install dastra@dastra`, and continue once they have.
+3. Read the `installPath` of `dastra@dastra` from `claude plugin list --json`.
+4. Run `node "<installPath>/skills/astra/scripts/dastra.mjs" setup`. When it exits with a code other than 0, do what its last line says (the table in `skills/astra/SKILL.md` lists every code), then run setup again. For exit code 13, show the user the printed block and ask whether to add it to their dot's custom instructions; only with their yes, run setup with `--add-block`. Never answer the dot's approval questions for the user.
+5. When setup exits 0, tell the user: "dastra is installed and tested. In a new session, ask things like 'ask Astra to review this'. To use it in this session, type /reload-plugins first."
+
 ## What you need
 
 | | |
@@ -120,16 +132,6 @@ claude plugin uninstall dastra@dastra
 ```
 
 The first line takes the block out of your dot's custom instructions and deletes `~/.config/dastra/astra.json`.
-
-## Install steps Claude follows
-
-The order Claude follows when it reads this README to install dastra. Skip it if you install by hand.
-
-1. Check `node --version`. If there is no `node`, or it is older than 18, ask the user to install Node.js 18 or newer (https://nodejs.org/) and continue once they have.
-2. Run `claude plugin marketplace add Junhan2/dastra`, then `claude plugin install dastra@dastra`. If the shell has no `claude` command, ask the user to type `/plugin marketplace add Junhan2/dastra` and then `/plugin install dastra@dastra`, and continue once they have.
-3. Read the `installPath` of `dastra@dastra` from `claude plugin list --json`.
-4. Run `node "<installPath>/skills/astra/scripts/dastra.mjs" setup`. When it exits with a code other than 0, do what its last line says (the table in `skills/astra/SKILL.md` lists every code), then run setup again. For exit code 13, show the user the printed block and ask whether to add it to their dot's custom instructions; only with their yes, run setup with `--add-block`. Never answer the dot's approval questions for the user.
-5. When setup exits 0, tell the user: "dastra is installed and tested. In a new session, ask things like 'ask Astra to review this'. To use it in this session, type /reload-plugins first."
 
 ## License
 
