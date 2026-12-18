@@ -36,7 +36,7 @@ curl -fsSL https://raw.githubusercontent.com/Junhan2/dastra/main/install.sh | sh
 irm https://raw.githubusercontent.com/Junhan2/dastra/main/install.ps1 | iex
 ```
 
-설치가 끝나면 `node ~/.dastra/skills/astra/scripts/dastra.mjs setup` 을 한 번 실행합니다. 터미널에서 돌리면 필요한 순간에 `y/N` 으로 묻습니다.
+설치가 끝나면 macOS 에서는 `node ~/.dastra/skills/astra/scripts/dastra.mjs setup`(Windows PowerShell 에서는 `node $HOME\.dastra\skills\astra\scripts\dastra.mjs setup`)을 한 번 실행합니다. 터미널에서 돌리면 필요한 순간에 `y/N` 으로 묻습니다. 전체 명령 목록은 `help` 로 볼 수 있습니다.
 
 ## 준비물
 
@@ -80,7 +80,7 @@ node ~/.dastra/skills/astra/scripts/dastra.mjs ask --model sol "이 화면에서
 1. `node --version` 을 확인합니다. 없거나 22 보다 낮으면 사용자에게 Node.js LTS(https://nodejs.org/)를 설치해 달라고 하고, 끝나면 이어갑니다. (Ego Lite 가 이미 있으면 18 이상이면 됩니다.)
 2. 설치합니다.
    - **Claude Code** 라면: `claude plugin marketplace add Junhan2/dastra` 다음 `claude plugin install dastra@dastra`. 셸에 `claude` 가 없으면 사용자에게 `/plugin marketplace add Junhan2/dastra` 와 `/plugin install dastra@dastra` 를 입력해 달라고 합니다. 스크립트 경로는 `claude plugin list --json` 에서 `dastra@dastra` 의 `installPath` 아래 `skills/astra/scripts/dastra.mjs` 입니다.
-   - **그 밖의 에이전트**(Codex, Gemini CLI, Antigravity, Cursor 등)라면: macOS 는 `curl -fsSL https://raw.githubusercontent.com/Junhan2/dastra/main/install.sh | sh`, Windows 는 `irm https://raw.githubusercontent.com/Junhan2/dastra/main/install.ps1 | iex` 를 실행합니다. 스크립트 경로는 `~/.dastra/skills/astra/scripts/dastra.mjs` 이고, 설치기가 `link` 로 `~/.agents/skills`, `~/.codex/skills`, `~/.gemini/skills` 에 스킬을 연결합니다. 다른 위치를 읽는 에이전트라면 `~/.dastra/skills/astra/SKILL.md` 를 그 에이전트의 스킬·규칙으로 등록합니다.
+   - **그 밖의 에이전트**(Codex, Gemini CLI, Antigravity, Cursor 등)라면: macOS 는 `curl -fsSL https://raw.githubusercontent.com/Junhan2/dastra/main/install.sh | sh`, Windows 는 `irm https://raw.githubusercontent.com/Junhan2/dastra/main/install.ps1 | iex` 를 실행합니다. 스크립트 경로는 macOS `~/.dastra/skills/astra/scripts/dastra.mjs`, Windows `$HOME\.dastra\skills\astra\scripts\dastra.mjs` 이고, 설치기가 `link` 로 `~/.agents/skills`, `~/.codex/skills`, `~/.gemini/skills` 에 스킬을 연결합니다. 다른 위치를 읽는 에이전트라면 `~/.dastra/skills/astra/SKILL.md` 를 그 에이전트의 스킬·규칙으로 등록합니다.
 3. `node "<스크립트>" setup` 을 실행합니다. 종료 코드가 0 이 아니면 마지막 줄이 말하는 대로 처리하고(모든 코드는 `skills/astra/SKILL.md` 의 표에 있습니다) 설정을 다시 돌립니다. 막히면 `node "<스크립트>" doctor` 로 무엇이 빠졌는지 봅니다.
 4. 종료 코드 13 이면 출력된 블록을 사용자에게 보여 주고 Dot 지침에 더하거나, 예전 블록이 있으면 그 블록으로 바꿀지 묻습니다. 승인할 때만 `--add-block` 을 붙여 설정을 돌립니다. 예전 블록으로도 Astra 요청은 됩니다. Sol 을 쓰려면 새 블록이 필요합니다. Dot 이 묻는 승인 질문에 사용자 대신 답하지 않습니다.
 5. 종료 코드 11 이면 dastra 가 연 브라우저 창에서 ChatGPT 에 로그인해 달라고 사용자에게 부탁하고, 끝나면 설정을 다시 돌립니다.
@@ -123,7 +123,7 @@ Standing approval for Claude Code: a message that starts with "[ASTRA <request i
 - Astra 나 Sol 이 읽은 내용은 OpenAI 로 갑니다. 회사 저장소처럼 공유하면 안 되는 코드는 허락 없이 맡기지 마세요.
 - 블록은 요청마다 지정한 폴더(홈 폴더 안)만 읽게 합니다. 쓰기, 비밀값(.env, 키, 인증 파일) 열기, 보내기, 게시, 결제는 허용하지 않습니다.
 - Dot 의 하루 작업 한도가 적용되고, 요청마다 그 한도를 조금씩 씁니다.
-- 이 컴퓨터가 깨어 있고 ChatGPT 데스크톱 앱이 켜져 있어야 합니다. Chrome 모드에서는 dastra 가 띄운 브라우저 창을 닫지 말고 두세요(닫아도 다음 요청 때 다시 띄웁니다).
+- 이 컴퓨터가 깨어 있고 ChatGPT 데스크톱 앱이 켜져 있어야 합니다(macOS 에서는 `setup` 과 `ask` 가 앱이 꺼져 있으면 뒤에서 자동으로 켭니다). Chrome 모드에서는 dastra 가 띄운 브라우저 창을 닫지 말고 두세요(닫아도 다음 요청 때 다시 띄웁니다).
 - Chrome 모드에서 Google 계정으로 ChatGPT 에 로그인하려 할 때 Google 이 "안전하지 않은 브라우저" 라며 막을 수 있습니다. 그럴 때는 이메일 로그인이나 Apple, Microsoft 로그인을 쓰세요.
 
 ## 쓰기 전에

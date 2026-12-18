@@ -18,8 +18,11 @@ const RUN = `node "${SCRIPT}"`;
 const VERSION = "0.2.0";
 // DASTRA_CONFIG_DIR keeps settings somewhere else; the tests use it so a real setup is never touched.
 const CONFIG_DIR = process.env.DASTRA_CONFIG_DIR || path.join(HOME, ".config", "dastra");
+const LINK_HOME = process.env.DASTRA_HOME || HOME;
 const CONFIG = path.join(CONFIG_DIR, "astra.json");
 const LOCK = path.join(process.env.DASTRA_CONFIG_DIR ? path.join(CONFIG_DIR, "cache") : path.join(HOME, ".cache", "dastra"), "send.lock");
+const KO = /^ko/i.test(process.env.DASTRA_LANG || process.env.LC_ALL || process.env.LC_MESSAGES || process.env.LANG || Intl.DateTimeFormat().resolvedOptions().locale || "");
+const t = (ko, en) => (KO ? ko : en);
 const SPACE = "dastra";
 const SIGN_IN_SPACE = "dastra sign-in";
 // DASTRA_CHATGPT_ORIGIN points every page at another server; the tests use it for a stand-in dot chat.
@@ -78,6 +81,7 @@ function parseArgs(argv) {
   const opts = { cmd: "ask", id: null, project: null, file: null, prompt: null, effort: "ultra", timeoutMin: null, profile: null, model: null, browser: null, agent: null, addBlock: false, test: true, json: false };
   const words = [];
   const args = [...argv];
+  if (args[0] === "-h" || args[0] === "--help") return { ...opts, cmd: "help" };
   if (args[0] && !args[0].startsWith("-")) opts.cmd = args.shift();
   if (!Object.hasOwn(COMMANDS, opts.cmd)) die(EXIT.usage, `unknown command ${opts.cmd} (${Object.keys(COMMANDS).join(", ")})`);
   if (opts.cmd === "read") opts.id = args.shift();
@@ -98,12 +102,14 @@ function parseArgs(argv) {
     else if (a === "--agent") opts.agent = value();
     else if (a === "--json") opts.json = true;
     else if (a === "--version" || a === "-v") opts.cmd = "version";
+    else if (a === "--help" || a === "-h") opts.cmd = "help";
     else if (!a.startsWith("-") && opts.cmd === "ask") words.push(a);
     else die(EXIT.usage, `unknown argument ${a}`);
   }
   // `ask "what is wrong here?"` works too: the words after ask are the request.
   if (words.length && !opts.prompt) opts.prompt = words.join(" ");
   if (opts.browser && !BROWSERS.includes(opts.browser)) die(EXIT.usage, `--browser takes ${BROWSERS.join(" or ")}`);
+  if (!String(opts.effort || "").trim()) die(EXIT.usage, "--effort cannot be empty");
   opts.timeoutMin ??= opts.cmd === "setup" ? 12 : 30;
   if (!Number.isFinite(opts.timeoutMin) || opts.timeoutMin <= 0) die(EXIT.usage, "--timeout takes minutes");
   if (opts.model) opts.model = modelName(opts.model) || die(EXIT.usage, `--model takes "GPT-6.2 Astra" or "GPT-6.2 Sol" (or astra, sol). GPT-6.3 Astra is not used.`);
@@ -119,7 +125,7 @@ function readConfig() {
 }
 
 function writeConfig(config) {
-  fs.mkdirSync(CONFIG_DIR, { recursive: true });
+  fs.mkdirSync(CONFIG_DIR, { recursive: true, mode: 0o700 });
   fs.writeFileSync(CONFIG, `${JSON.stringify(config, null, 2)}\n`, { mode: 0o600 });
 }
 
@@ -166,7 +172,7 @@ function chromeInfo() {
   if (chromeCache) return chromeCache;
   const run = spawnSync(process.execPath, [CHROME_ROUND, "find"], { encoding: "utf8", timeout: 15000, windowsHide: true });
   try {
-    chromeCache = JSON.parse(run.stdout.trim().split("\n").at(-1));
+    chromeCache = JSON.parse(run.stdout.trim().split(/\r?\n/).at(-1));
   } catch {
     chromeCache = { browser: null };
   }
@@ -196,7 +202,7 @@ ${body}`;
   const run = spawnSync(q(runner.cmd), [...runner.args.map(q), "nodejs"], { input: script, encoding: "utf8", timeout: timeoutMs, shell, windowsHide: true });
   // ego-browser writes console.log to stderr, so look in both streams.
   const all = `${run.stdout || ""}\n${run.stderr || ""}`;
-  const line = all.split("\n").find((l) => l.startsWith("DASTRA_RESULT "));
+  const line = all.split(/\r?\n/).find((l) => l.startsWith("DASTRA_RESULT "));
   if (!line) throw new Error(`${runner.name} round failed: ${all.trim().slice(-600) || run.error?.message || "no output"}`);
   return JSON.parse(line.slice("DASTRA_RESULT ".length));
 }
@@ -255,7 +261,7 @@ function marks(id) {
 
 function send(egoPath, base, id, message) {
   return ego(egoPath, { ...base, ...marks(id), message }, `${OPEN}${CLOSE_PAGE}${MARK_OFF}
-const boxText = () => page.evaluate((sel) => document.querySelector(sel).innerText.trim(), P.composer);
+const boxText = () => page.evaluate((sel) => document.querySelector(sel)?.innerText?.trim() || "", P.composer);
 // A request of ours that did not go out comes back as a draft when the chat opens again: it is ours to clear.
 const clearOurs = async () => {
   if (!/^\\[ASTRA r[0-9a-z]+\\]/.test(await boxText())) return;
@@ -291,7 +297,7 @@ if (!at.path.startsWith("/dots/") || at.boxes !== 1) {
     const waitSent = async (tries) => {
       for (let i = 0; i < tries; i++) {
         await sleep(500);
-        const shown = await page.evaluate(({ sel, tag }) => !document.querySelector(sel).innerText.trim()
+        const shown = await page.evaluate(({ sel, tag }) => !(document.querySelector(sel)?.innerText?.trim())
           && (document.querySelector("main") || document.body).innerText.includes(tag), { sel: P.composer, tag: P.tag });
         if (shown) return true;
       }
@@ -332,6 +338,7 @@ const messages = await task.page(P.label).evaluate(async ({ begin, end }) => {
   let id = ids().at(-1);
   while (id && picked.length < 60) {
     let el = row(id);
+    if (!el) break;
     if (empty(el)) {
       el.scrollIntoView({ block: "center" });
       for (let i = 0; i < 10 && empty((el = row(id) || el)); i++) await sleep(100);
@@ -444,7 +451,7 @@ function newId() {
 
 function projectDir(explicit) {
   if (explicit) return path.resolve(explicit);
-  const git = spawnSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" });
+  const git = spawnSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8", windowsHide: true });
   return git.status === 0 && git.stdout.trim() ? path.resolve(git.stdout.trim()) : process.cwd();
 }
 
@@ -525,7 +532,7 @@ function askOrSol(egoPath, base, opts, project, prompt, model) {
   if (!(reply.done && failureOf(reply) === "model" && model === PRIMARY)) return { reply, fellBack: false };
   say(`${PRIMARY} is not open to this ChatGPT account; trying ${FALLBACK}`);
   reply = ask(egoPath, base, opts, project, prompt, FALLBACK);
-  if (reply.done && failureOf(reply) !== "model") rememberModel(FALLBACK);
+  if (reply.done && !failureOf(reply)) rememberModel(FALLBACK);
   return { reply, fellBack: true };
 }
 
@@ -541,6 +548,7 @@ function runAsk(opts) {
     }
   }
   if (!prompt) die(EXIT.usage, "the request is empty");
+  if (ORIGIN.startsWith("https://chatgpt.com")) ensureDesktopApp();
   // --model on ask picks the model for this request only, except when Astra is closed: that request goes to Sol and Sol becomes the saved model.
   const { reply, fellBack } = askOrSol(egoPath, base, opts, projectDir(opts.project), prompt, opts.model || savedModel(config.model));
   finishReply(reply, opts, fellBack);
@@ -653,7 +661,7 @@ try {
 // Replace the dot's custom instructions, keeping the earlier text in a file first. A save that did not go through
 // whole (a length limit, a changed page) is put back, so no half block is left in the instructions.
 function replaceInstructions(egoPath, profileId, earlier, next) {
-  fs.mkdirSync(CONFIG_DIR, { recursive: true });
+  fs.mkdirSync(CONFIG_DIR, { recursive: true, mode: 0o700 });
   const backup = path.join(CONFIG_DIR, `instructions-before-${new Date().toISOString().replace(/[:.]/g, "-")}.txt`);
   fs.writeFileSync(backup, earlier, { mode: 0o600 });
   const attempt = (text) => {
@@ -676,13 +684,13 @@ function stripBlock(text) {
 
 // Setup runs only on macOS and Windows.
 function desktopAppRunning() {
-  if (process.platform === "win32") return /ChatGPT\.exe/i.test(spawnSync("tasklist", ["/FI", "IMAGENAME eq ChatGPT.exe"], { encoding: "utf8" }).stdout || "");
-  return spawnSync("pgrep", ["-x", "ChatGPT"]).status === 0;
+  if (process.platform === "win32") return /ChatGPT\.exe/i.test(spawnSync("tasklist", ["/FI", "IMAGENAME eq ChatGPT.exe"], { encoding: "utf8", windowsHide: true }).stdout || "");
+  return spawnSync("pgrep", ["-x", "ChatGPT"], { windowsHide: true }).status === 0;
 }
 
 function desktopAppInstalled() {
   if (process.platform === "darwin") return ["/Applications/ChatGPT.app", path.join(HOME, "Applications", "ChatGPT.app")].some((p) => fs.existsSync(p));
-  if (process.platform === "win32") return spawnSync("powershell", ["-NoProfile", "-Command", "Get-AppxPackage -Name *ChatGPT*"], { encoding: "utf8", timeout: 15000 }).stdout?.trim().length > 0 || desktopAppRunning();
+  if (process.platform === "win32") return spawnSync("powershell", ["-NoProfile", "-Command", "Get-AppxPackage -Name *ChatGPT*"], { encoding: "utf8", timeout: 15000, windowsHide: true }).stdout?.trim().length > 0 || desktopAppRunning();
   return false;
 }
 
@@ -774,7 +782,13 @@ function runSetup(opts) {
   writeConfig(config);
   say(`found the dot in ${B} profile "${chosen.name}"${egoPath.kind === "ego" ? " (another profile: setup --profile <name>)" : ""}; settings saved in ${CONFIG}`);
 
-  const state = instructions(egoPath, config.profileId);
+  let state;
+  try {
+    state = instructions(egoPath, config.profileId);
+  } catch (error) {
+    say(`could not check the dot's custom instructions: ${error.message.slice(0, 160)}`);
+    state = { found: false, text: null };
+  }
   if (!state.found) {
     // The page may have changed or loaded too slowly. Do not guess that the block is missing.
     if (opts.addBlock) dieWithBlock(EXIT.failed, "could not open the dot's custom instructions to add the block. Ask the user to add the block above to them by hand (the dot's profile, then Custom instructions), then run setup again.");
@@ -823,17 +837,15 @@ function runSetup(opts) {
 
 // ---------- doctor: every link checked, in plain words, with the one next step ----------
 
-const KO = /^ko/i.test(process.env.DASTRA_LANG || process.env.LC_ALL || process.env.LC_MESSAGES || process.env.LANG || Intl.DateTimeFormat().resolvedOptions().locale || "");
-const t = (ko, en) => (KO ? ko : en);
-
 function runDoctor(opts) {
   const items = [];
-  const add = (id, ok, label, fix = "", required = true) => items.push({ id, ok, required, label, fix });
+  const add = (id, ok, label, fix = "", required = true, exitCode = null) => items.push({ id, ok, required, label, fix, ...(exitCode ? { exitCode } : {}) });
   const mac = process.platform === "darwin";
   const win = process.platform === "win32";
   add("os", mac || win, t(`운영체제: ${mac ? "macOS" : win ? "Windows" : process.platform}`, `Operating system: ${mac ? "macOS" : win ? "Windows" : process.platform}`), t("dastra 는 macOS 와 Windows 에서만 돌아갑니다(ChatGPT 데스크톱 앱이 있는 곳).", "dastra runs on macOS and Windows, where the ChatGPT desktop app runs."));
   add("node", nodeMajor() >= 18, `Node.js ${process.versions.node}`, t("https://nodejs.org/ 에서 LTS 버전을 설치하세요.", "Install the LTS version from https://nodejs.org/."));
-  const egoFile = findEgo(readConfig());
+  const config = readConfig();
+  const egoFile = findEgo(config);
   const chrome = chromeInfo();
   const chromeOk = !!chrome.browser && nodeMajor() >= 22;
   add("browser", !!egoFile || chromeOk,
@@ -841,36 +853,43 @@ function runDoctor(opts) {
     chrome.browser && nodeMajor() < 22 ? t("Chrome 을 쓰려면 Node.js 22 이상이 필요합니다. https://nodejs.org/ 에서 LTS 를 설치하세요.", "Chrome mode needs Node.js 22 or newer. Install the LTS from https://nodejs.org/.") : t("Google Chrome(https://www.google.com/chrome/)을 설치하세요. Ego Lite 가 있으면 그것을 먼저 씁니다.", "Install Google Chrome (https://www.google.com/chrome/). Ego Lite is used first when it is installed."));
   const installed = desktopAppInstalled();
   const running = desktopAppRunning();
-  add("desktop-app", installed || running, t(`ChatGPT 데스크톱 앱: ${running ? "켜져 있음" : installed ? "설치됨, 꺼져 있음" : "없음"}`, `ChatGPT desktop app: ${running ? "running" : installed ? "installed, not running" : "not found"}`),
+  add("desktop-app", installed || running, t(`ChatGPT 데스크톱 앱: ${running ? "켜져 있음" : installed ? "설치됨, 꺼져 있음 (사용할 때 켜져 있어야 함)" : "없음"}`, `ChatGPT desktop app: ${running ? "running" : installed ? "installed, not running (must be running when asking)" : "not found"}`),
     t("https://openai.com/chatgpt/download/ 에서 설치하고, 로그인한 뒤 Dot 이 이 컴퓨터에 접근하도록 허용하세요.", "Install it from https://openai.com/chatgpt/download/, sign in, and let the dot access this computer."));
-  const config = readConfig();
-  add("setup", !!config?.dotUrl, config?.dotUrl ? t(`설정: 완료 (${config.browser === "chrome" ? "Chrome" : "Ego Lite"}, ${config.model})`, `Setup: done (${config.browser === "chrome" ? "Chrome" : "Ego Lite"}, ${config.model})`) : t("설정: 아직 안 함", "Setup: not yet"),
+  add("setup", !!config?.dotUrl, config?.dotUrl ? t(`설정: 완료 (${config.browser === "chrome" ? "Chrome" : "Ego Lite"}, ${savedModel(config.model)})`, `Setup: done (${config.browser === "chrome" ? "Chrome" : "Ego Lite"}, ${savedModel(config.model)})`) : t("설정: 아직 안 함", "Setup: not yet"),
     t(`다음을 실행하세요: ${RUN} setup`, `Run: ${RUN} setup`));
-  if (config?.dotUrl && items.every((i) => i.ok || !i.required)) {
-    let ok = false;
-    let signedOut = false;
-    try {
-      const runner = findBrowser(config, config.browser || "ego");
-      const state = runner && withLock(() => ego(runner, baseOf(config), `${OPEN}${CLOSE_PAGE}
+  // Check the dot chat whenever setup is saved, even if another link such as the desktop app failed,
+  // so doctor reports every broken link in one pass.
+  if (config?.dotUrl) {
+    const configured = config.browser || "ego";
+    const runner = findBrowser(config, configured);
+    if (!runner) {
+      add("dot", false, t(`Dot 채팅: 설정한 브라우저(${configured})를 찾을 수 없음`, `Dot chat: configured browser (${configured}) not found`), t(`다음을 실행하세요: ${RUN} setup`, `Run: ${RUN} setup`), true, EXIT.ego);
+    } else {
+      let ok = false;
+      let signedOut = false;
+      try {
+        const state = withLock(() => ego(runner, baseOf(config), `${OPEN}${CLOSE_PAGE}
 out({ ok: at.path.startsWith("/dots/") && at.boxes === 1, signedOut: at.signedOut });
 await closePage(page.label);`));
-      ok = !!state?.ok;
-      signedOut = !!state?.signedOut;
-    } catch {
-      ok = false;
+        ok = !!state?.ok;
+        signedOut = !!state?.signedOut;
+      } catch {
+        ok = false;
+      }
+      add("dot", ok, t(`Dot 채팅: ${ok ? "열림" : signedOut ? "ChatGPT 로그아웃됨" : "열리지 않음"}`, `Dot chat: ${ok ? "opens" : signedOut ? "ChatGPT signed out" : "does not open"}`), t(`다음을 실행하세요: ${RUN} setup`, `Run: ${RUN} setup`), true, signedOut ? EXIT.signIn : EXIT.failed);
     }
-    add("dot", ok, t(`Dot 채팅: ${ok ? "열림" : signedOut ? "ChatGPT 로그아웃됨" : "열리지 않음"}`, `Dot chat: ${ok ? "opens" : signedOut ? "ChatGPT signed out" : "does not open"}`), t(`다음을 실행하세요: ${RUN} setup`, `Run: ${RUN} setup`));
   }
   const links = linkTargets().filter((l) => fs.existsSync(path.join(l.dir, "SKILL.md")));
   add("agents", true, t(`연결된 에이전트: ${links.map((l) => l.agent).join(", ") || "Claude Code 플러그인만"}`, `Linked agents: ${links.map((l) => l.agent).join(", ") || "Claude Code plugin only"}`), "", false);
 
-  if (opts.json) console.log(JSON.stringify({ version: VERSION, ok: items.every((i) => i.ok || !i.required), items }, null, 2));
+  const reportItems = items.map(({ exitCode: _exitCode, ...rest }) => rest);
+  if (opts.json) console.log(JSON.stringify({ version: VERSION, ok: items.every((i) => i.ok || !i.required), items: reportItems }, null, 2));
   else {
     console.log(`dastra ${VERSION} doctor`);
     for (const i of items) console.log(`${i.ok ? "[ok]" : i.required ? "[!!]" : "[--]"} ${i.label}${i.ok || !i.fix ? "" : `\n     ${i.fix}`}`);
   }
   const bad = items.find((i) => !i.ok && i.required);
-  if (bad) process.exit({ os: EXIT.ego, node: EXIT.failed, browser: EXIT.ego, "desktop-app": EXIT.computer, setup: EXIT.usage, dot: EXIT.signIn }[bad.id] || EXIT.failed);
+  if (bad) process.exit(bad.exitCode || { os: EXIT.ego, node: EXIT.failed, browser: EXIT.ego, "desktop-app": EXIT.computer, setup: EXIT.usage, dot: EXIT.signIn }[bad.id] || EXIT.failed);
   if (!opts.json) console.log(t("모두 준비됐습니다.", "All set."));
 }
 
@@ -879,17 +898,18 @@ await closePage(page.label);`));
 const LINK_MARK = "<!-- dastra:linked -->";
 
 function linkTargets() {
+  const codexHome = process.env.DASTRA_HOME ? path.join(LINK_HOME, ".codex") : process.env.CODEX_HOME || path.join(LINK_HOME, ".codex");
   return [
-    { agent: "claude", dir: path.join(HOME, ".claude", "skills", "astra"), home: path.join(HOME, ".claude") },
-    { agent: "codex", dir: path.join(process.env.CODEX_HOME || path.join(HOME, ".codex"), "skills", "astra"), home: process.env.CODEX_HOME || path.join(HOME, ".codex") },
-    { agent: "gemini", dir: path.join(HOME, ".gemini", "skills", "astra"), home: path.join(HOME, ".gemini") },
-    { agent: "agents", dir: path.join(HOME, ".agents", "skills", "astra"), home: path.join(HOME, ".agents") },
+    { agent: "claude", dir: path.join(LINK_HOME, ".claude", "skills", "astra"), home: path.join(LINK_HOME, ".claude") },
+    { agent: "codex", dir: path.join(codexHome, "skills", "astra"), home: codexHome },
+    { agent: "gemini", dir: path.join(LINK_HOME, ".gemini", "skills", "astra"), home: path.join(LINK_HOME, ".gemini") },
+    { agent: "agents", dir: path.join(LINK_HOME, ".agents", "skills", "astra"), home: path.join(LINK_HOME, ".agents") },
   ];
 }
 
 // The skill file with this copy's script path written out, since only Claude Code fills in ${CLAUDE_SKILL_DIR}.
 function linkedSkill(agent) {
-  let text = fs.readFileSync(path.join(SKILL_DIR, "SKILL.md"), "utf8").replaceAll("${CLAUDE_SKILL_DIR}", SKILL_DIR.split(path.sep).join("/"));
+  let text = fs.readFileSync(path.join(SKILL_DIR, "SKILL.md"), "utf8").replace(/\r\n/g, "\n").replaceAll("${CLAUDE_SKILL_DIR}", SKILL_DIR.split(path.sep).join("/"));
   if (agent !== "claude") text = text.replace(/^allowed-tools:.*\n/m, "");
   return text.replace(/^---\n([\s\S]*?)\n---\n/, (m) => `${m}\n${LINK_MARK}\n`);
 }
@@ -916,8 +936,13 @@ function unlinkAll() {
     const file = path.join(l.dir, "SKILL.md");
     try {
       if (fs.readFileSync(file, "utf8").includes(LINK_MARK)) {
-        fs.rmSync(l.dir, { recursive: true, force: true });
-        say(`removed ${l.dir}`);
+        fs.rmSync(file, { force: true });
+        try {
+          fs.rmdirSync(l.dir);
+        } catch {
+          // keep the folder when other files live next to SKILL.md
+        }
+        say(`removed ${file}`);
       }
     } catch {
       // not linked there
@@ -929,23 +954,63 @@ function runUninstall() {
   const config = readConfig();
   const egoPath = config ? findBrowser(config, config.browser || "ego") : null;
   if (config && egoPath) {
-    const state = instructions(egoPath, config.profileId);
-    if (state.found && state.text.includes(BLOCK_BEGIN)) {
-      const saved = replaceInstructions(egoPath, config.profileId, state.text, stripBlock(state.text));
-      say(saved.saved ? `removed the standing-approval block from the dot's custom instructions; the earlier text is in ${saved.backup}` : `could not remove the block${saved.restored ? " (the instructions are unchanged)" : `; a copy of the earlier instructions is in ${saved.backup}`}; ask the user to delete it by hand, from "${BLOCK_BEGIN}" to "${BLOCK_END}"`);
+    try {
+      const state = instructions(egoPath, config.profileId);
+      if (state.found && state.text.includes(BLOCK_BEGIN)) {
+        const saved = replaceInstructions(egoPath, config.profileId, state.text, stripBlock(state.text));
+        say(saved.saved ? `removed the standing-approval block from the dot's custom instructions; the earlier text is in ${saved.backup}` : `could not remove the block${saved.restored ? " (the instructions are unchanged)" : `; a copy of the earlier instructions is in ${saved.backup}`}; ask the user to delete it by hand, from "${BLOCK_BEGIN}" to "${BLOCK_END}"`);
+      }
+      closeSpace(egoPath, SPACE);
+    } catch (error) {
+      say(`could not reach the dot to remove the standing-approval block (${error.message.slice(0, 160)}); if it is still there, delete it by hand from "${BLOCK_BEGIN}" to "${BLOCK_END}"`);
     }
-    closeSpace(egoPath, SPACE);
   }
   unlinkAll();
   fs.rmSync(CONFIG, { force: true });
   console.log(`removed ${CONFIG}. dastra's Chrome profile, if any, stays in ${chromeInfo().profile || "~/.config/dastra/chrome-profile"}; delete that folder to sign out there. For the Claude Code plugin, run: claude plugin uninstall dastra@dastra`);
 }
 
+function runHelp() {
+  console.log(t([
+    `dastra ${VERSION} — 코딩 에이전트에서 ChatGPT Dot 으로 GPT-6.2 Astra / GPT-6.2 Sol 에게 묻기`,
+    "",
+    "명령:",
+    `  setup [--add-block] [--model astra|sol] [--browser ego|chrome] [--profile <이름>] [--no-test]`,
+    "        처음 설정·점검·시험 요청 (기본 모델은 GPT-6.2 Astra, 막히면 GPT-6.2 Sol 로 전환)",
+    "  ask [--project <경로>] [--model astra|sol] [--effort <수준>] [--file <파일>] [질문...]",
+    "        지정 프로젝트(읽기 전용)에 대해 질문하고 답을 받아 옴 (표준 입력도 가능)",
+    "  read <요청ID>   시간 초과로 끝난 요청의 답을 다시 보내지 않고 읽어 옴",
+    "  check           Dot 채팅창이 정상으로 열리는지만 확인",
+    "  doctor [--json] OS, Node, 브라우저, 데스크톱 앱, 설정, Dot 채팅을 한 번에 점검",
+    "  link [--agent claude,codex,gemini,agents]   다른 코딩 에이전트에 스킬 연결",
+    "  uninstall       Dot 지침 블록, 연결된 스킬, 설정 파일 제거",
+    "  version         버전 표시",
+    "",
+    `예시: ${RUN} ask "이 프로젝트에서 가장 위험한 부분 세 곳을 찾아 줘"`,
+  ].join("\n"), [
+    `dastra ${VERSION} — ask GPT-6.2 Astra or GPT-6.2 Sol through your ChatGPT dot`,
+    "",
+    "Commands:",
+    "  setup [--add-block] [--model astra|sol] [--browser ego|chrome] [--profile <name>] [--no-test]",
+    "        Find your dot, check the standing-approval block and send a test request",
+    "  ask [--project <dir>] [--model astra|sol] [--effort <level>] [--file <path>] [question...]",
+    "        Ask about the project (read only); also reads from stdin",
+    "  read <id>       Read the answer to an earlier request without sending it again",
+    "  check           Check that the dot chat opens",
+    "  doctor [--json] Check OS, Node.js, browser, desktop app, settings and dot chat",
+    "  link [--agent claude,codex,gemini,agents]   Link the skill for other coding agents",
+    "  uninstall       Remove the approval block, linked skills and settings",
+    "  version         Print version",
+    "",
+    `Example: ${RUN} ask "what are the three riskiest places in this project?"`,
+  ].join("\n")));
+}
+
 function runVersion() {
   console.log(`dastra ${VERSION}`);
 }
 
-const COMMANDS = { ask: runAsk, read: runRead, check: runCheck, setup: runSetup, doctor: runDoctor, link: runLink, uninstall: runUninstall, version: runVersion };
+const COMMANDS = { ask: runAsk, read: runRead, check: runCheck, setup: runSetup, doctor: runDoctor, link: runLink, uninstall: runUninstall, version: runVersion, help: runHelp };
 
 try {
   const opts = parseArgs(process.argv.slice(2));

@@ -21,6 +21,7 @@ const env = {
   DASTRA_CHATGPT_ORIGIN: mock.origin,
   DASTRA_CONFIG_DIR: path.join(tmp, "config"),
   DASTRA_CHROME_PROFILE: path.join(tmp, "chrome-profile"),
+  DASTRA_HOME: path.join(tmp, "home"),
   DASTRA_LANG: "en",
 };
 
@@ -56,6 +57,26 @@ const config = () => JSON.parse(fs.readFileSync(path.join(env.DASTRA_CONFIG_DIR,
 const B = ["--browser", browser];
 
 console.log(`dastra end-to-end, ${browser} mode, stand-in ChatGPT at ${mock.origin}`);
+
+await test("help prints commands and exits 0", async () => {
+  const r = await run(["--help"]);
+  expect(r.code === 0 && r.out.includes("setup") && r.out.includes("doctor") && r.out.includes("uninstall"), "expected help output", r);
+});
+
+await test("link writes a marked skill and leaves user-authored skills alone", async () => {
+  const customDir = path.join(env.DASTRA_HOME, ".codex", "skills", "astra");
+  fs.mkdirSync(customDir, { recursive: true });
+  fs.writeFileSync(path.join(customDir, "SKILL.md"), "my custom skill\n");
+  const extraDir = path.join(env.DASTRA_HOME, ".agents", "skills", "astra");
+  fs.mkdirSync(extraDir, { recursive: true });
+  fs.writeFileSync(path.join(extraDir, "notes.txt"), "keep me\n");
+  const r = await run(["link"]);
+  const linked = path.join(extraDir, "SKILL.md");
+  expect(r.code === 0 && fs.existsSync(linked), "agents skill not linked", r);
+  const body = fs.readFileSync(linked, "utf8");
+  expect(body.includes("<!-- dastra:linked -->") && !body.includes("${CLAUDE_SKILL_DIR}") && !/^allowed-tools:/m.test(body), "linked skill format wrong");
+  expect(fs.readFileSync(path.join(customDir, "SKILL.md"), "utf8") === "my custom skill\n", "user skill was overwritten");
+});
 
 await test("ask before setup says to run setup", async () => {
   const r = await run(["ask", "hello"]);
@@ -152,6 +173,7 @@ await test("doctor reports every link", async () => {
   const r = await run(["doctor", "--json"]);
   const report = JSON.parse(r.out);
   expect(report.items.find((i) => i.id === "dot")?.ok, "doctor did not open the dot", r);
+  expect(report.items.find((i) => i.id === "agents")?.label.includes("agents"), "doctor did not list linked agent", r);
 });
 
 await test("approval asked instead of an answer: exit 13", async () => {
@@ -250,11 +272,14 @@ await test("setup --add-block replaces the older block and keeps the earlier tex
   expect((text.match(/standing-approval BEGIN/g) || []).length === 1, "more than one block");
 });
 
-await test("uninstall takes the block out and deletes the settings", async () => {
+await test("uninstall takes the block out, removes linked skills and deletes the settings", async () => {
   const r = await run(["uninstall"]);
   expect(r.code === 0, "uninstall failed", r);
   expect(mock.state.instructions.trim() === "Answer in English.", `block still there: ${mock.state.instructions}`);
   expect(!fs.existsSync(path.join(env.DASTRA_CONFIG_DIR, "astra.json")), "settings still there");
+  expect(!fs.existsSync(path.join(env.DASTRA_HOME, ".agents", "skills", "astra", "SKILL.md")), "linked skill still there");
+  expect(fs.readFileSync(path.join(env.DASTRA_HOME, ".agents", "skills", "astra", "notes.txt"), "utf8") === "keep me\n", "unrelated sibling file was removed");
+  expect(fs.readFileSync(path.join(env.DASTRA_HOME, ".codex", "skills", "astra", "SKILL.md"), "utf8") === "my custom skill\n", "user skill was removed");
 });
 
 if (browser === "chrome") {

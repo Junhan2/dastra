@@ -83,7 +83,7 @@ async function ensureBrowser(firstUrl = "about:blank") {
   if (ws) return ws;
   const bin = findBrowser();
   if (!bin) throw new Error("no Chrome, Edge, Brave or Chromium found. Install Google Chrome (https://www.google.com/chrome/) or set DASTRA_CHROME to a browser file.");
-  fs.mkdirSync(PROFILE, { recursive: true });
+  fs.mkdirSync(PROFILE, { recursive: true, mode: 0o700 });
   fs.rmSync(PORT_FILE, { force: true });
   fs.rmSync(STATE, { force: true });
   const args = [
@@ -120,8 +120,15 @@ class Cdp {
     if (typeof WebSocket !== "function") throw new Error(`dastra's Chrome mode needs Node.js 22 or newer; this is ${process.versions.node}.`);
     this.ws = new WebSocket(this.url);
     await new Promise((resolve, reject) => {
-      this.ws.onopen = resolve;
-      this.ws.onerror = () => reject(new Error(`could not reach the browser at ${this.url}`));
+      const timer = setTimeout(() => reject(new Error(`timed out connecting to the browser at ${this.url}`)), 10000);
+      this.ws.onopen = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      this.ws.onerror = () => {
+        clearTimeout(timer);
+        reject(new Error(`could not reach the browser at ${this.url}`));
+      };
     });
     this.ws.onmessage = (event) => {
       const msg = JSON.parse(event.data);
@@ -162,10 +169,22 @@ function readSpaces() {
 }
 
 function writeSpaces(spaces) {
-  fs.mkdirSync(PROFILE, { recursive: true });
-  const tmp = `${STATE}.${process.pid}`;
-  fs.writeFileSync(tmp, JSON.stringify(spaces));
-  fs.renameSync(tmp, STATE);
+  fs.mkdirSync(PROFILE, { recursive: true, mode: 0o700 });
+  const tmp = `${STATE}.${process.pid}.${Date.now()}`;
+  fs.writeFileSync(tmp, JSON.stringify(spaces), { mode: 0o600 });
+  for (let i = 0; ; i++) {
+    try {
+      fs.renameSync(tmp, STATE);
+      return;
+    } catch (error) {
+      if (i < 5 && ["EPERM", "EBUSY", "EACCES"].includes(error.code)) {
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+        continue;
+      }
+      fs.rmSync(tmp, { force: true });
+      throw error;
+    }
+  }
 }
 
 async function liveTargets(cdp) {
@@ -174,14 +193,21 @@ async function liveTargets(cdp) {
 }
 
 // Drop the tabs the user closed by hand, and the spaces that have none left.
+// Only write when something changed so read-only polling rounds do not race with sends.
 async function prunedSpaces(cdp) {
   const live = new Set((await liveTargets(cdp)).map((t) => t.targetId));
   const spaces = readSpaces();
+  let changed = false;
   for (const [name, ids] of Object.entries(spaces)) {
-    spaces[name] = ids.filter((id) => live.has(id));
-    if (!spaces[name].length) delete spaces[name];
+    const next = ids.filter((id) => live.has(id));
+    if (next.length !== ids.length) changed = true;
+    if (next.length) spaces[name] = next;
+    else {
+      delete spaces[name];
+      changed = true;
+    }
   }
-  writeSpaces(spaces);
+  if (changed) writeSpaces(spaces);
   return spaces;
 }
 

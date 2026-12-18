@@ -36,7 +36,7 @@ curl -fsSL https://raw.githubusercontent.com/Junhan2/dastra/main/install.sh | sh
 irm https://raw.githubusercontent.com/Junhan2/dastra/main/install.ps1 | iex
 ```
 
-Then run `node ~/.dastra/skills/astra/scripts/dastra.mjs setup` once. Run from a terminal, it asks `y/N` when it needs your yes.
+Then run `node ~/.dastra/skills/astra/scripts/dastra.mjs setup` once on macOS (or `node $HOME\.dastra\skills\astra\scripts\dastra.mjs setup` in Windows PowerShell). Run from a terminal, it asks `y/N` when it needs your yes. Pass `help` to list all commands.
 
 ## What you need
 
@@ -80,7 +80,7 @@ The order an agent follows when it reads this README to install dastra. Skip it 
 1. Check `node --version`. If there is no `node`, or it is older than 22, ask the user to install Node.js LTS (https://nodejs.org/) and continue once they have. (With Ego Lite already installed, 18 or newer is enough.)
 2. Install.
    - **Claude Code**: run `claude plugin marketplace add Junhan2/dastra`, then `claude plugin install dastra@dastra`. If the shell has no `claude` command, ask the user to type `/plugin marketplace add Junhan2/dastra` and `/plugin install dastra@dastra`. The script is `skills/astra/scripts/dastra.mjs` under the `installPath` that `claude plugin list --json` shows for `dastra@dastra`.
-   - **Any other agent** (Codex, Gemini CLI, Antigravity, Cursor and others): on macOS run `curl -fsSL https://raw.githubusercontent.com/Junhan2/dastra/main/install.sh | sh`, on Windows `irm https://raw.githubusercontent.com/Junhan2/dastra/main/install.ps1 | iex`. The script is `~/.dastra/skills/astra/scripts/dastra.mjs`, and the installer runs `link` to make the skill visible in `~/.agents/skills`, `~/.codex/skills` and `~/.gemini/skills`. For an agent that reads another place, register `~/.dastra/skills/astra/SKILL.md` as its skill or rule.
+   - **Any other agent** (Codex, Gemini CLI, Antigravity, Cursor and others): on macOS run `curl -fsSL https://raw.githubusercontent.com/Junhan2/dastra/main/install.sh | sh`, on Windows `irm https://raw.githubusercontent.com/Junhan2/dastra/main/install.ps1 | iex`. The script is `~/.dastra/skills/astra/scripts/dastra.mjs` on macOS (`$HOME\.dastra\skills\astra\scripts\dastra.mjs` in Windows PowerShell), and the installer runs `link` to make the skill visible in `~/.agents/skills`, `~/.codex/skills` and `~/.gemini/skills`. For an agent that reads another place, register `~/.dastra/skills/astra/SKILL.md` as its skill or rule.
 3. Run `node "<script>" setup`. When it exits with a code other than 0, do what its last line says (the table in `skills/astra/SKILL.md` lists every code), then run setup again. When stuck, `node "<script>" doctor` shows what is missing.
 4. For exit code 13, show the user the printed block and ask whether to add it, or to replace an older block with it. Only with their yes, run setup with `--add-block`. Astra requests still work with the older block. Sol needs the new one. Never answer the dot's approval questions for the user.
 5. For exit code 11, ask the user to sign in to ChatGPT in the browser window dastra opened, then run setup again.
@@ -123,7 +123,7 @@ The block says "Claude Code". Requests from other agents use the same header and
 - What Astra or Sol reads goes to OpenAI. Do not point it at code you may not share, such as a company repository, without permission.
 - The block lets your dot read only the folder each request names, inside your home folder: no writes, no secrets (.env, keys, credentials), no sending, posting or spending.
 - Your dot's daily work limit applies, and each request uses part of it.
-- This computer must be awake, with the ChatGPT desktop app running. In Chrome mode, leave the window dastra opened (if you close it, the next request opens it again).
+- This computer must be awake, with the ChatGPT desktop app running (on macOS, `setup` and `ask` start it in the background when it is closed). In Chrome mode, leave the window dastra opened (if you close it, the next request opens it again).
 - In Chrome mode, Google may block a Google sign-in to ChatGPT as an "unsafe browser". Use email, Apple or Microsoft sign-in instead.
 
 ## Before you use it

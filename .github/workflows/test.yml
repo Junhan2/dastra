@@ -16,5 +16,15 @@ jobs:
           node-version: 22
       - run: node --check skills/astra/scripts/dastra.mjs
       - run: node --check skills/astra/scripts/chrome-round.mjs
+      - run: node --check test/run.mjs
+      - run: node --check test/mock-chatgpt.mjs
+      - if: runner.os == 'macOS'
+        run: sh -n install.sh
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("$PWD/install.ps1", [ref]$null, [ref]$errors) | Out-Null
+          if ($errors) { $errors | ForEach-Object { Write-Error $_.Message }; exit 1 }
       - run: node test/run.mjs
         timeout-minutes: 15
